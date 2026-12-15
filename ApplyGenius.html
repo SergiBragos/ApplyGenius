@@ -78,9 +78,39 @@
             </div>
             <label>Professional summary<textarea id="summary" rows="4" placeholder="Describe your background, strengths and goals."></textarea></label>
           </div>
+          <div class="card work-card">
+            <h2><svg><use href="#work"/></svg>Work experience</h2>
+            <p>Use tags to link each position to the phrase bank. The job offer determines which linked phrases appear in both CVs.</p>
+            <div id="experience"></div>
+            <button type="button" id="addExperience">+ Add experience</button>
+            <template id="roleTemplate">
+              <fieldset class="work-role">
+                <legend>Experience <span></span></legend>
+                <div class="fields">
+                  <label>Title (company or project)<input name="title" placeholder="Bové Montero"></label>
+                  <label>Position<input name="position" placeholder="BI Technician"></label>
+                  <label>Start year<input name="start" inputmode="numeric" maxlength="4" placeholder="2022"></label>
+                  <label>End year (optional)<input name="end" placeholder="2025 or Present"></label>
+                </div>
+                <label>Phrase bank tags
+                  <textarea rows="1" name="tags" placeholder="bove-bi, bove-app, bove-crm"></textarea>
+                </label>
+                <p class="tag-help">Separate tags with commas or choose tags from your phrase bank.</p>
+                <div class="tag-options"></div>
+                <div class="role-footer">
+                  <span class="tag-info" role="status"></span>
+                  <button type="button" class="remove-role">Remove</button>
+                </div>
+                <details class="original" hidden>
+                  <summary>Original description</summary>
+                  <p>Used when this position has no tags or the phrase bank has no experience entries.</p>
+                  <textarea rows="4" name="description" aria-label="Original description"></textarea>
+                </details>
+              </fieldset>
+            </template>
+          </div>
           <div class="card">
-            <h2><svg><use href="#work"/></svg>Experience &amp; education</h2>
-            <label>Work experience<textarea id="experience" rows="7" placeholder="Add your roles, employers, dates and achievements."></textarea></label>
+            <h2>Education &amp; languages</h2>
             <label>Education<textarea id="education" rows="5" placeholder="Qualifications, institutions and dates"></textarea></label>
             <label>Languages<textarea id="languages" rows="3" placeholder="Languages and proficiency"></textarea></label>
             <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
@@ -93,11 +123,12 @@
       <div class="card">
         <label>Skills and tools<textarea id="skillList" rows="5" placeholder="Separate skills with commas or line breaks."></textarea></label>
         <h2>Phrase bank</h2>
-        <p>Import a TXT file or add entries below. Use [en], [es] or [ca] for each language. Enter one section, keyword list and phrase per line, separated by |.</p>
-        <details><summary>Supported sections</summary>Use profile for a summary, habilitat for a skill and carta for a cover letter paragraph. The sample profile also supports bove-bi, bove-app, bove-crm, veolia-projectes, veolia-bi and bloobirds.</details>
+        <p>Import a TXT file or add entries below. Use [en], [es] or [ca] for each language. Use one line per phrase. The first field links it to a position in Profile. At least one keyword must match the job title or description.</p>
+        <details><summary>Supported sections</summary>Use profile for a summary, habilitat for a skill and carta for a cover letter paragraph. For work experience, use your own tag in the first field. For example, <code>acme-bi | SQL, reporting | I built SQL reports.</code> Assign <code>acme-bi</code> to the corresponding position in Profile.</details>
         <input aria-label="Load phrase bank" type="file" id="loadbank" accept=".txt,text/plain">
-        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
+        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
         <div id="validation" role="status"></div>
+        <div id="unassigned" role="status"></div>
         <button id="savebank">Download phrase bank</button>
       </div>
     </section>

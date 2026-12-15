@@ -128,9 +128,10 @@ function parseBank(text) {
     }
     let fields = line.split('|').map(z => z.trim()),
       [slot, list, phrase] = fields;
-    if (norm(slot) === 'profile' || norm(slot) === 'perfil') slot = 'perfil';
+    slot = tagKey(slot);
+    if (slot === 'profile') slot = 'perfil';
     let tags = [...new Set((list || '').split(',').map(norm).filter(Boolean))];
-    if (lang < 0 || fields.length !== 3 || !tags.length || !phrase || ![...slots, 'perfil', 'habilitat', 'carta'].includes(slot)) {
+    if (lang < 0 || fields.length !== 3 || !tags.length || !phrase || !slot || slot.includes(',')) {
       errors.push(i + 1);
       return;
     }
@@ -155,6 +156,7 @@ function readBank() {
   } = parseBank($('bank').value);
   $('validation').textContent = entries.length + ' valid entries.' + (errors.length ? ' Ignored invalid lines · '
     + errors.join(', ') : '');
+  refreshTagOptions(entries);
   return entries;
 }
 
@@ -169,7 +171,7 @@ function selectEntries(entries, language, jobText, adText) {
   for (const e of pool) {
     if (e.slot === 'perfil' && e !== winner) continue;
     const group = selected.filter(v => v.slot === e.slot);
-    const limit = slots.includes(e.slot) ? Infinity : e.slot === 'habilitat' ? 4 : 1;
+    const limit = isWorkTag(e.slot) ? Infinity : e.slot === 'habilitat' ? 4 : 1;
     const key = str => str.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
     const duplicate = group.find(v => key(v.phrase) === key(e.phrase));
     if (duplicate) {
@@ -324,7 +326,9 @@ function buildSample() {
     score: keywords.split('|').reduce((s, k) => s + weight(k), 0) + (val('focus') === String(i) ? 100 : 0)
   })).sort((x, y) => y.score - x.score);
   adapt(ranked);
-  const selected = selectEntries(readBank(), L, j, a);
+  const roles = readRoles();
+  const bank = readBank();
+  const selected = selectedForProfile(bank, L, j, a, roles);
   let own = slot => esc(selected.find(e => e.slot === slot)?.phrase || '');
   let personal = selected.filter(e => e.slot === 'habilitat').map(e => e.phrase);
   for (let x of ranked) {
@@ -381,7 +385,7 @@ function buildSample() {
   let profile = '<h2>' + t('Perfil professional|Perfil profesional|Professional profile')
     + '</h2><p>' + summary + focusTools + esc(val('extra')) + '</p>';
   if (personal.length) profile += '<p><b class="key">' + t('Habilitats|Habilidades|Skills') + ' · ' + personal.map(esc).join(' · ') + '</b></p>';
-  const exp = experienceHtml(cvRows);
+  const exp = bank.some(e => isWorkTag(e.slot)) ? workHtml(roles, selected, bank) : experienceHtml(cvRows);
   const ed = educationHtml();
   let tools = '<h2>' + t('Eines i tecnologies|Herramientas y tecnologías|Technical skills')
     + '</h2><p>' + ordered.map(k => sk(k) ? '<b class="key">' + k + '</b>' : k).join(' · ')
@@ -608,10 +612,163 @@ function parseCV(lines) {
       lines.some(r=>/^(idiomes|educació|experiència laboral)$/i.test(r.text))?'ca':'es'};
 }
 
+// A work tag identifies a position. The second column contains job keywords.
+const tagKey = tag => tag.trim().normalize('NFC').toLowerCase();
+const reservedTags = new Set(['profile', 'perfil', 'habilitat', 'carta']);
+const isWorkTag = tag => !reservedTags.has(tagKey(tag));
+const roleTags = text => [...new Set(text.split(/[,\n]+/).map(tagKey).filter(Boolean))];
+
+function splitExperience(text) {
+  if (Array.isArray(text)) return text;
+  if (!text?.trim()) return [];
+  // Migrate saved free text and split PDF sections. Keep unmatched text editable.
+  const blocks = text.trim().split(/\n\s*\n|\n(?=[^•\n]{1,95} \/ [^\n]+\n[^\n]*\b(?:19|20)\d{2}\b)/);
+  return blocks.map(block => {
+    const [heading, ...lines] = block.trim().split('\n');
+    const parts = heading.split(/\s+(?:·|\/|\||@|at)\s+/);
+    const dateLine = parts[2] || (lines[0]?.match(/^(?![•-]).{0,20}\b(?:19|20)\d{2}\b/) ? lines.shift() : '');
+    const years = dateLine.match(/\b(?:19|20)\d{2}\b/g) || [];
+    const current = /\b(present|current|actualitat|actualidad|now)\b/i.test(dateLine);
+    const title = parts[1] || heading;
+    const position = parts.length > 1 ? parts[0] : '';
+    const sampleIndex = companies.findIndex(company => norm(title).startsWith(norm(company)));
+    const tags = experiences.filter(row => row.company === sampleIndex).map(row => row.slot);
+    return {
+      title, position, start: years[0] || '', end: current ? 'Present' : years[1] || '',
+      tags, description: lines.join('\n')
+    };
+  });
+}
+
+function readRoles() {
+  return [...$('experience').children].map(row => {
+    const fields = row.elements;
+    return {
+      title: fields.title.value.trim(), position: fields.position.value.trim(),
+      start: fields.start.value.trim(), end: fields.end.value.trim(),
+      tags: roleTags(fields.tags.value), description: fields.description.value.trim()
+    };
+  }).filter(role => role.title || role.position || role.start || role.end || role.tags.length || role.description);
+}
+
+function showRoles(value) {
+  $('experience').replaceChildren();
+  const roles = splitExperience(value);
+  for (const role of roles.length ? roles : [{}]) appendRole(role);
+  readBank();
+}
+
+function appendRole(role) {
+  const row = $('roleTemplate').content.firstElementChild.cloneNode(true);
+  for (const field of row.querySelectorAll('input,textarea')) {
+    field.value = field.name === 'tags' ? (role.tags || []).join(', ') : role[field.name] || '';
+  }
+  row.querySelector('.original').hidden = !role.description;
+  row.querySelector('.remove-role').onclick = () => {
+    if ([...row.querySelectorAll('input,textarea')].some(el => el.value.trim()) &&
+        !confirm('Remove this experience from your profile? The phrase bank will stay intact.')) return;
+    row.remove();
+    changeRoles();
+  };
+  $('experience').append(row);
+  return row;
+}
+
+function changeRoles() {
+  edited.add('experience');
+  setSample(false);
+  readBank();
+  invalidate();
+}
+
+$('addExperience').onclick = () => {
+  const row = appendRole({});
+  readBank();
+  row.elements.namedItem('title').focus();
+};
+
+$('experience').addEventListener('input', event => {
+  edited.add('experience');
+  setSample(false);
+  if (event.target.name === 'tags') readBank();
+});
+
+function refreshTagOptions(entries) {
+  const work = entries.filter(entry => isWorkTag(entry.slot));
+  const options = [...new Set(work.map(entry => entry.slot))];
+  const assigned = new Set();
+  for (const [index, row] of [...$('experience').children].entries()) {
+    row.querySelector('legend span').textContent = index + 1;
+    const input = row.elements.namedItem('tags');
+    const tags = roleTags(input.value);
+    tags.forEach(tag => assigned.add(tag));
+    const choices = row.querySelector('.tag-options');
+    choices.replaceChildren();
+    for (const tag of options) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = tag;
+      button.setAttribute('aria-pressed', tags.includes(tag));
+      button.onclick = () => {
+        input.value = (tags.includes(tag) ? tags.filter(t => t !== tag) : [...tags,tag]).join(', ');
+        changeRoles();
+        choices.children[options.indexOf(tag)]?.focus({preventScroll:true});
+      };
+      choices.append(button);
+    }
+    const invalid = tags.filter(tag => !isWorkTag(tag) || tag.includes('|'));
+    const missing = tags.filter(tag => !options.includes(tag));
+    const count = work.filter(entry => tags.includes(entry.slot)).length;
+    row.querySelector('.tag-info').textContent = invalid.length ? 'Invalid or reserved tags: '+invalid.join(', ') :
+      missing.length ? 'Not in phrase bank: '+missing.join(', ') :
+      tags.length ? count+' linked phrase'+(count===1?'':'s')+' across all languages' : 'No tags assigned';
+  }
+  const unused = options.filter(tag => !assigned.has(tag));
+  $('unassigned').textContent = unused.length ? 'Tags not assigned to a position: '+unused.join(', ') : '';
+}
+
+function selectedForProfile(bank, language, job, offer, roles) {
+  const linked = new Set(roles.flatMap(role => role.tags));
+  return selectEntries(bank.filter(e => !isWorkTag(e.slot) || linked.has(e.slot)), language, job, offer);
+}
+
+function workHtml(roles, selected, bank) {
+  if (!roles.length) return '';
+  const hasBank = bank.some(entry => isWorkTag(entry.slot));
+  const heading = t('Experiència professional|Experiencia profesional|Professional experience');
+  const sections = roles.map(role => {
+    const dates = [role.start, role.end].filter(Boolean).join('–');
+    const label = [role.position, role.title, dates].filter(Boolean).join(' · ');
+    const seen = new Set();
+    const bullets = [];
+    // selectEntries returns source order, even when several tags point to this role.
+    for (const entry of selected) {
+      if (!isWorkTag(entry.slot) || !role.tags.includes(entry.slot)) continue;
+      const key = entry.phrase.normalize('NFC').replace(/\s+/g,' ').toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      bullets.push('<li class="relevant"><b>'+esc(entry.phrase)+'</b></li>');
+    }
+    const fallback = role.description && (!role.tags.length || !hasBank)
+      ? '<p class="preserve">'+esc(role.description)+'</p>' : '';
+    return (label ? '<h3>'+esc(label)+'</h3>' : '') +
+      (bullets.length ? '<ul>'+bullets.join('')+'</ul>' : fallback);
+  }).join('');
+  return sections ? '<h2>'+heading+'</h2>'+sections : '';
+}
+
+function getField(key) {
+  return key === 'experience' ? readRoles() : val(key);
+}
+function setField(key, value) {
+  if (key === 'experience') showRoles(value);
+  else $(key).value = value || '';
+}
+
 // PDF sources stay in memory. Only the reviewed form is saved on explicit request.
 const profileKeys = ['fullName','headline','email','phone','linkedin','location',
   'summary','experience','education','languages','skillList'];
-const profileValues = () => Object.fromEntries(profileKeys.map(key=>[key,val(key)]));
+const profileValues = () => Object.fromEntries(profileKeys.map(key=>[key,getField(key)]));
 const storageKey = 'ApplyGenius.profile.v1';
 let sources = [], reading = false, sampleMode = false, pdfLibrary;
 const edited = new Set();
@@ -644,7 +801,7 @@ function invalidate() {
 function resetProfile() {
   sources=[];
   edited.clear();
-  for(const key of [...profileKeys,'bank']) $(key).value='';
+  for(const key of [...profileKeys,'bank']) setField(key, '');
   $('sources').replaceChildren();
   $('progress').textContent=$('chosen').textContent='';
   $('empty').hidden=false;
@@ -662,7 +819,7 @@ $('clearProfile').onclick=()=>{
   try{localStorage.removeItem(storageKey)}catch{$('saved').textContent='Browser storage is unavailable.'}
 };
 $('sample').onclick=()=>{
-  if((profileKeys.some(key=>val(key)) || val('bank')) && !confirm('Replace the current form and phrase bank with the sample?'))return;
+  if((profileKeys.some(key=>getField(key).length) || val('bank')) && !confirm('Replace the current form and phrase bank with the sample?'))return;
   resetProfile();
   const en=s=>s.split('|')[2]||s;
   const sample={
@@ -673,7 +830,7 @@ $('sample').onclick=()=>{
     education:candidate.education.map(e=>[e.degree&&en(e.degree),e.description].filter(Boolean).join('\n')).join('\n\n'),
     languages:candidate.languages.map(([s,n])=>en(s)+' · '+n+'/5').join('\n'),skillList:skills.join(', ')
   };
-  for(const [key,value] of Object.entries(sample)) $(key).value=value;
+  for(const [key,value] of Object.entries(sample)) setField(key, value);
   setSample(true);
 };
 
@@ -688,8 +845,8 @@ function restoreProfile(){
     const saved=JSON.parse(localStorage.getItem(storageKey));
     if(!saved)return;
     for(const key of profileKeys){
-      $(key).value=saved.fields[key]||'';
-      if(val(key))edited.add(key);
+      setField(key, saved.fields[key]);
+      if(getField(key).length)edited.add(key);
     }
     $('bank').value=saved.bank||'';
     setSample(saved.sampleMode===true);
@@ -744,7 +901,7 @@ function mergedFields() {
 
 function refreshSources() {
   const fields=mergedFields();
-  for(const key of profileKeys)if(!edited.has(key))$(key).value=fields[key];
+  for(const key of profileKeys)if(!edited.has(key))setField(key, fields[key]);
   $('sources').replaceChildren();
   for(const source of sources) {
     const details=document.createElement('details');
@@ -764,7 +921,7 @@ function refreshSources() {
     use.onclick=()=>{
       if(reading||!confirm('Replace your current profile fields with this PDF’s details? Other PDFs stay available for review.'))return;
       for(const key of profileKeys){
-        $(key).value=source.fields[key];
+        setField(key, source.fields[key]);
         edited.add(key);
       }
       invalidate();
@@ -841,7 +998,8 @@ function buildCustom() {
   const data=profileValues();
   const offer=' '+norm(val('ad'))+' ';
   const job=' '+norm(val('job'))+' ';
-  const entries=selectEntries(readBank(),L,job,offer).filter(e=>!slots.includes(e.slot));
+  const bank = readBank();
+  const entries = selectedForProfile(bank, L, job, offer, data.experience);
   const own=slot=>entries.find(e=>e.slot===slot)?.phrase;
   const list=unique([...data.skillList.split(/[,\n;]/).map(s=>s.trim()),
     ...entries.filter(e=>e.slot==='habilitat').flatMap(e=>e.phrase.split(/[,;]/).map(s=>s.trim()))]);
@@ -856,7 +1014,7 @@ function buildCustom() {
   const header='<div class="hero"><div><h1>'+esc(data.fullName)+'</h1><div class="role">'+esc(data.headline)
     +'</div><div class="contact">'+[data.email,data.phone,data.location,data.linkedin].filter(Boolean).map(esc).join(' · ')+'</div></div></div>';
   const intro=block(title,[summary,val('extra')].filter(Boolean).join(' '));
-  const work=block(t('Experiència professional|Experiencia profesional|Professional experience'),data.experience);
+  const work = workHtml(data.experience, entries, bank);
   const education=block(t('Formació|Formación|Education'),data.education);
   const languages=block(t('Idiomes|Idiomas|Languages'),data.languages);
   const tools=ranked.length?'<h2>'+t('Habilitats|Habilidades|Skills')+'</h2><p>'+
@@ -875,7 +1033,7 @@ function buildCustom() {
   ];
   pages[2].innerHTML=header+'<h3>'+esc(role)+'</h3>'+paragraphs.filter(Boolean).map(p=>'<p>'+esc(p)+'</p>').join('');
   $('match').textContent=relevant.length?'Matching skills · '+relevant.join(', '):'No exact skill matches.';
-  $('chosen').textContent=entries.map(e=>e.phrase).join('\n');
+  $('chosen').textContent=entries.map(e=>e.slot+' · '+e.phrase).join('\n');
   $('review').replaceChildren();
   $('trace').textContent='';
 }
@@ -902,5 +1060,6 @@ function generate(){
 }
 
 window.addEventListener('resize', fit);
+showRoles([]);
 restoreProfile();
 readBank();

@@ -79,6 +79,43 @@ input::placeholder, textarea::placeholder { color: #81909f }
   #formats #txt { margin-left: 0 }
 }
 
+.work-card > p, .work-role p, .tag-info, #unassigned {
+  font-size: 13px;
+  color: #586d7d;
+  overflow-wrap: anywhere;
+}
+.work-role {
+  min-width: 0;
+  margin: 22px 0 0;
+  padding: 8px 18px 12px;
+  border: 1px solid #d6e1e7;
+  border-radius: 12px;
+}
+.work-role legend {
+  padding: 0 7px;
+  margin-left: -7px;
+  color: #08786d;
+  font-size: 14px;
+  font-weight: 650;
+}
+.work-role label { margin-top: 12px }
+.work-role textarea[name="tags"] { min-height: 44px; field-sizing: content }
+.role-footer, .tag-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px }
+.tag-options:empty { display: none }
+.tag-options button { border-radius: 16px; font-size: 13px; padding: 4px 11px; overflow-wrap: anywhere }
+.tag-options button[aria-pressed="true"] { border-color: #87c5b9; background: #e3f6f1; color: #075e55 }
+.tag-options button[aria-pressed="true"]::before { content: "✓" }
+.role-footer { justify-content: space-between }
+.remove-role { padding: 5px 8px; font-size: 13px; border-color: transparent; color: #9e402f }
+.remove-role:hover { color: #8e2d1f; background: #fff3f0; border-color: #f3d9d4 }
+.work-role .original { margin: 5px 0 6px }
+.work-role summary { font-size: 13px; color: #516677 }
+#addExperience { color: #07695e }
+#unassigned { color: #8e4c15 }
+@media (max-width: 600px) {
+  .work-role { padding-inline: 12px }
+}
+
 /* Document templates */
 #frame {
   overflow: auto;
