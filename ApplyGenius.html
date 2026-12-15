@@ -32,13 +32,13 @@
   <main>
     <section id="profile" class="workspace">
       <div class="heading">
-        <div><h1>Your profile</h1><p>Import your CVs or enter your details below.</p></div>
+        <div><h1>Your profile</h1><p>Enter your details below. You can also import a PDF to fill in the form.</p></div>
         <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
       </div>
       <div class="layout">
         <div class="stack">
           <div class="card">
-            <h2>Import CVs</h2>
+            <h2>Import CVs <small>Optional</small></h2>
             <div id="drop">
               <svg class="upload" viewBox="0 0 100 82" aria-hidden="true">
                 <rect x="17" y="13" width="46" height="57" rx="6" fill="#d3ede6" stroke="#88c6b8" transform="rotate(-13 40 40)"/>
@@ -58,10 +58,11 @@
           </div>
           <div class="card manage">
             <h2>Profile options</h2>
-            <p id="mode">Your changes last until you close or reload this page.</p>
+            <p>The form opens blank. Saving keeps one profile and its phrase bank in this browser.</p>
             <button id="saveProfile">Save on this device</button>
-            <button id="sample">Use sample profile</button>
-            <button class="plain" id="clearProfile">Clear profile</button>
+            <button id="loadProfile" hidden>Load saved profile</button>
+            <button id="clearProfile">New profile</button>
+            <button class="plain" id="forgetProfile" hidden>Delete saved copy</button>
             <div id="saved" role="status"></div>
           </div>
         </div>
@@ -69,14 +70,21 @@
           <div class="card">
             <h2><svg><use href="#person"/></svg>Personal details</h2>
             <div class="fields">
-              <label>Full name<input id="fullName" autocomplete="name" placeholder="Alex Morgan"></label>
-              <label>Professional title<input id="headline" placeholder="Data analyst"></label>
+              <label class="full-name">Full name<input id="fullName" autocomplete="name" placeholder="Alex Morgan"></label>
               <label>Email<input id="email" type="email" autocomplete="email" placeholder="alex@example.com"></label>
               <label>Phone<input id="phone" type="tel" autocomplete="tel" placeholder="+44 7700 900123"></label>
               <label>Location<input id="location" placeholder="City, country"></label>
               <label>LinkedIn<input id="linkedin" placeholder="linkedin.com/in/…"></label>
             </div>
-            <label>Professional summary<textarea id="summary" rows="4" placeholder="Describe your background, strengths and goals."></textarea></label>
+            <details>
+              <summary>Photo for the visual CV (optional)</summary>
+              <input aria-label="Choose a photo" id="photo" type="file" accept="image/jpeg,image/png,image/webp">
+              <div class="photo-controls">
+                <img id="photoPreview" alt="Selected photo" hidden>
+                <button id="removePhoto" hidden>Remove photo</button>
+              </div>
+              <div id="photoError" role="alert"></div>
+            </details>
           </div>
           <div class="card work-card">
             <h2><svg><use href="#work"/></svg>Work experience</h2>
@@ -87,13 +95,13 @@
               <fieldset class="work-role">
                 <legend>Experience <span></span></legend>
                 <div class="fields">
-                  <label>Title (company or project)<input name="title" placeholder="Bové Montero"></label>
-                  <label>Position<input name="position" placeholder="BI Technician"></label>
+                  <label>Title (company or project)<input name="title" placeholder="Example Company"></label>
+                  <label>Position<input name="position" placeholder="Project manager"></label>
                   <label>Start year<input name="start" inputmode="numeric" maxlength="4" placeholder="2022"></label>
                   <label>End year (optional)<input name="end" placeholder="2025 or Present"></label>
                 </div>
                 <label>Phrase bank tags
-                  <textarea rows="1" name="tags" placeholder="bove-bi, bove-app, bove-crm"></textarea>
+                  <textarea rows="1" name="tags" placeholder="projects, planning"></textarea>
                 </label>
                 <p class="tag-help">Separate tags with commas or choose tags from your phrase bank.</p>
                 <div class="tag-options"></div>
@@ -103,8 +111,8 @@
                 </div>
                 <details class="original" hidden>
                   <summary>Original description</summary>
-                  <p>Used when this position has no tags or the phrase bank has no experience entries.</p>
-                  <textarea rows="4" name="description" aria-label="Original description"></textarea>
+                  <p>For reference only. Add the phrases you want to use to the phrase bank and link them with a tag.</p>
+                  <textarea rows="4" name="description" aria-label="Original description" readonly></textarea>
                 </details>
               </fieldset>
             </template>
@@ -112,7 +120,7 @@
           <div class="card">
             <h2>Education &amp; languages</h2>
             <label>Education<textarea id="education" rows="5" placeholder="Qualifications, institutions and dates"></textarea></label>
-            <label>Languages<textarea id="languages" rows="3" placeholder="Languages and proficiency"></textarea></label>
+            <label>Languages<textarea id="languages" rows="3" placeholder="One per line, e.g. Spanish B2 or English 5/5"></textarea></label>
             <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
           </div>
         </div>
@@ -121,12 +129,16 @@
     <section id="skills" class="workspace" hidden>
       <div class="heading"><div><h1>Skills</h1><p>Review the skills from your CVs and tailor your wording.</p></div><button class="primary" data-go="offer">Continue to job offer <svg><use href="#next"/></svg></button></div>
       <div class="card">
-        <label>Skills and tools<textarea id="skillList" rows="5" placeholder="Separate skills with commas or line breaks."></textarea></label>
+        <h2 id="skillListTitle">Skills and tools</h2>
+        <p id="skillListHelp">List one skill or tool per line, or separate them with commas. To rate a skill, add a space after its name and a score from <code>1/5</code> to <code>5/5</code>, as in <code>SQL 4/5</code>.</p>
+        <p id="skillListDisplay">The visual CV shows a bar for each rated skill. Leave out the score to show just the name.</p>
+        <textarea id="skillList" aria-labelledby="skillListTitle" aria-describedby="skillListHelp skillListDisplay" rows="5" placeholder="SQL 4/5, Project planning 5/5, Excel"></textarea>
         <h2>Phrase bank</h2>
-        <p>Import a TXT file or add entries below. Use [en], [es] or [ca] for each language. Use one line per phrase. The first field links it to a position in Profile. At least one keyword must match the job title or description.</p>
-        <details><summary>Supported sections</summary>Use profile for a summary, habilitat for a skill and carta for a cover letter paragraph. For work experience, use your own tag in the first field. For example, <code>acme-bi | SQL, reporting | I built SQL reports.</code> Assign <code>acme-bi</code> to the corresponding position in Profile.</details>
+        <p>Import a TXT file or write one phrase per line under [en], [es] or [ca]. Use <code>profile</code> or <code>perfil</code> for your professional profile.</p>
+        <p>Both CVs use the profile with the most matching keywords in the selected language. Ties go to the most job title matches, then the first entry. Without a match, the profile is omitted.</p>
+        <details><summary>Other sections</summary>Use <code>habilitat</code> for skills and <code>carta</code> for a cover letter paragraph. For work experience, use a tag assigned to a position in Profile. Each phrase needs at least one keyword in the job title or description.</details>
         <input aria-label="Load phrase bank" type="file" id="loadbank" accept=".txt,text/plain">
-        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
+        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;profile | SQL, reporting | Data analyst specialising in SQL reporting.&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
         <div id="validation" role="status"></div>
         <div id="unassigned" role="status"></div>
         <button id="savebank">Download phrase bank</button>
@@ -141,9 +153,7 @@
         </div>
         <label>Responsibilities and requirements<textarea id="ad" rows="8" placeholder="Paste the job description here…"></textarea></label>
         <label>Document language<select id="lang"><option value="2">English</option><option value="0">Catalan</option><option value="1">Spanish</option></select></label>
-        <label>Motivation (optional)<textarea id="why" rows="2" placeholder="Write in the language of the cover letter."></textarea></label>
-        <label id="focusLabel" hidden>Sample profile priority<select id="focus"><option value="">Automatic</option></select></label>
-        <label>Additional experience<textarea id="extra" rows="2" placeholder="This text will appear in both CVs."></textarea></label>
+        <p>Professional profiles, work descriptions and cover letter paragraphs come from matching entries in the phrase bank.</p>
         <div id="warning" role="alert"></div>
         <button class="primary" id="make">Generate documents</button>
         <button id="clear">New offer</button>
@@ -157,13 +167,17 @@
           <button class="active">Visual CV</button><button>ATS CV</button><button>Cover letter</button>
           <button id="txt">Download TXT</button><button id="pdf">Print / PDF</button><button id="view">Full width</button>
         </nav>
+        <div id="profileNotice" role="status" hidden>
+          <span id="profileReason"></span>
+          <button type="button" id="editBank">Edit phrase bank</button>
+        </div>
         <div id="status" role="status"></div>
         <div id="frame">
           <article class="visual" contenteditable="true"></article>
           <article hidden contenteditable="true"></article>
           <article class="letter" hidden contenteditable="true"></article>
         </div>
-        <details class="card"><summary>Job match and selected phrases</summary><div id="match"></div><div id="chosen"></div><div id="review"></div><div id="trace"></div></details>
+        <details class="card"><summary>Job match and selected phrases</summary><div id="match"></div><div id="chosen"></div><div id="review"></div></details>
       </div>
     </section>
   </main>

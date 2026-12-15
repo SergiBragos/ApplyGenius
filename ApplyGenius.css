@@ -67,6 +67,7 @@ input::placeholder, textarea::placeholder { color: #81909f }
   #steps { width: 100%; order: 3; gap: 0; height: 50px; justify-content: space-between }
   .layout { grid-template-columns: 1fr }
   .layout > .stack:first-child { display: contents }
+  .layout > .stack:last-child { order: -1 }
   .manage { order: 3 }
 }
 @media(max-width: 600px) {
@@ -115,6 +116,27 @@ input::placeholder, textarea::placeholder { color: #81909f }
 @media (max-width: 600px) {
   .work-role { padding-inline: 12px }
 }
+
+.full-name { grid-column: 1 / -1 }
+#profileNotice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff3da;
+  color: #774408;
+  font-size: 14px;
+}
+#editBank { padding: 6px 10px }
+
+.card h2 small { margin-left: auto; font-size: 13px; font-weight: 400; color: #586d7d }
+.photo-controls { display: flex; align-items: center; gap: 14px }
+#photoPreview { width: 72px; max-height: 100px; object-fit: cover; margin-top: 12px; border-radius: 8px }
+#photoError { color: #983d24; font-size: 13px }
 
 /* Document templates */
 #frame {
@@ -170,12 +192,6 @@ li {
 .hero {
   padding-bottom: 12px;
   border-bottom: 2px solid #173b51;
-}
-
-.role {
-  font-size: 14pt;
-  color: #09695e;
-  margin: 4px 0;
 }
 
 .visual {
@@ -262,7 +278,7 @@ article[hidden] {
     overflow: visible;
   }
 
-  aside, nav, header, #status {
+  aside, nav, header, #status, #profileNotice {
     display: none !important;
   }
 
@@ -330,7 +346,7 @@ article[hidden] {
   text-align: right;
 }
 
-#chosen, #trace {
+#chosen {
   white-space: pre-line;
   font-size: 13px;
   overflow-wrap: anywhere;
@@ -390,6 +406,8 @@ article:not(.letter) .hero {
 
 .visual .hero img {
   width: 21mm;
+  max-height: 30mm;
+  object-fit: contain;
 }
 
 .visual .cols {
