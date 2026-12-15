@@ -1,0 +1,465 @@
+/* ApplyGenius workspace */
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+body { margin: 0; color: #162e40; background: #f5f7fa; font: 15px/1.45 system-ui, sans-serif }
+header { background: white; border-bottom: 1px solid #dfe6ea }
+.bar, .heading, nav, .brand, button, .local, .note, .card h2 { display: flex; align-items: center }
+.bar, main { max-width: 1176px; margin: auto; padding: 0 32px }
+.bar, .heading { justify-content: space-between; gap: 20px }
+.bar { min-height: 76px }
+.brand { font-size: 22px; font-weight: 750; letter-spacing: -.85px }
+.brand span { color: #08786d }
+.brand svg { width: 36px; margin-right: 10px }
+button, input, textarea, select { font: inherit; color: inherit; background: white; border: 1px solid #d1dce3; border-radius: 8px; padding: 10px 13px }
+button { display: inline-flex; gap: 8px; font-size: 14px; cursor: pointer; justify-content: center; font-weight: 600 }
+button:hover { border-color: #08786d; color: #075e55 }
+button:disabled { opacity: .6; cursor: default }
+button svg, .local svg, .note svg, .card h2 svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0 }
+.primary, .active { background: #08786d; color: white; border-color: #08786d }
+.primary:hover, .active:hover { background: #06665c; color: white }
+.primary { padding: 11px 18px }
+.local, .note { gap: 7px; color: #516677; font-size: 13px }
+.local svg, .note svg { color: #08786d; width: 16px; height: 16px }
+#steps { align-self: stretch; gap: 22px }
+#steps button { border: 0; border-radius: 0; padding: 0 9px; height: 100%; color: #57697a; border-bottom: 3px solid transparent; padding-top: 3px }
+#steps button[aria-current], #steps button:hover { color: #08786d; border-bottom-color: #08786d }
+main { padding-bottom: 50px }
+.heading { margin: 34px 0 25px }
+.heading h1 { margin: 0; font-size: 31px; letter-spacing: -1px; line-height: 1.25 }
+.heading p, .card p { margin: 6px 0 0; color: #586d7d }
+.layout, .stack, .fields { display: grid; align-items: start; gap: 22px }
+.layout { grid-template-columns: minmax(310px, 1fr) minmax(0, 1.95fr); gap: 26px }
+.fields { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 20px }
+.card { border: 1px solid #dfe6eb; background: white; padding: 25px 27px; border-radius: 15px; box-shadow: 0 2px 4px #203b5405; min-width: 0 }
+.card h2 { margin: 0; color: #162e40; font-size: 18px; letter-spacing: -.35px; border: 0; gap: 9px; padding: 0 }
+.card h2 svg { color: #08786d; width: 21px; height: 21px }
+label, summary { display: block; font-size: 14px; font-weight: 600 }
+summary { display: list-item; cursor: pointer }
+label, .card details, .card > button, #loadbank, #skillList, #bank { margin-top: 18px }
+#skillList { margin: 7px 0 24px }
+input, textarea, select { display: block; width: 100%; margin-top: 7px; font-size: 14px; font-weight: 400; line-height: 1.5 }
+textarea { resize: vertical }
+input::placeholder, textarea::placeholder { color: #81909f }
+:focus-visible { outline: 3px solid #55bca86b; outline-offset: 2px }
+#drop { background: #f5fbf9; border: 1.5px dashed #7eb8ae; border-radius: 12px; text-align: center; padding: 24px 12px 26px; margin-top: 19px }
+#drop.over { background: #d7f4ed; border-color: #08786d }
+.upload { width: 82px; display: block; margin: 0 auto 13px }
+#drop strong { font-size: 16px }
+#drop p { font-size: 13px; margin: 5px 0 18px }
+#browse { color: #07695e; border-color: #88b8af; padding: 8px 18px }
+.card .note { margin-top: 17px; align-items: flex-start }
+.note svg { margin-top: 2px }
+.manage p, #sources, #progress, #saved, #validation { font-size: 13px; overflow-wrap: anywhere }
+.manage button { display: flex; width: 100%; margin-top: 11px }
+.manage .plain { border: 0; color: #586d7d }
+#progress:not(:empty), #saved:not(:empty), #warning:not(:empty) { margin-top: 14px; font-weight: 500; color: #07695e; white-space: pre-line }
+#warning:not(:empty), #progress.error { color: #983d24 }
+#sources details { border-bottom: 1px solid #dfe6eb; padding-bottom: 12px }
+#sources summary { font-size: 13px }
+#sources pre { max-height: 300px; overflow: auto; white-space: pre-wrap; font: inherit }
+#formats { flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+#status, #match { font-size: 13px; color: #496274; margin-bottom: 14px; white-space: pre-line }
+#skills, #offer { max-width: 810px; margin: auto }
+#skills .card > label:first-child, #offer .fields label { margin-top: 0 }
+@media(max-width: 880px) {
+  .bar, main { padding-inline: 18px }
+  .bar { flex-wrap: wrap; padding-top: 16px; gap: 10px }
+  #steps { width: 100%; order: 3; gap: 0; height: 50px; justify-content: space-between }
+  .layout { grid-template-columns: 1fr }
+  .layout > .stack:first-child { display: contents }
+  .manage { order: 3 }
+}
+@media(max-width: 600px) {
+  .fields { grid-template-columns: 1fr }
+  .heading { flex-wrap: wrap; margin: 22px 0 18px; gap: 13px }
+  .card { padding: 18px }
+  #steps button { font-size: 13px; padding-inline: 2px }
+  #steps svg { display: none }
+  #offer .fields label + label { margin-top: 18px }
+  #formats #txt { margin-left: 0 }
+}
+
+/* Document templates */
+#frame {
+  overflow: auto;
+}
+
+article {
+  width: 210mm;
+  min-height: 296mm;
+  padding: 16mm;
+  background: white;
+  color: #1c3143;
+  font: 11pt/1.4 Arial,sans-serif;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 25pt;
+  margin: 0;
+  letter-spacing: -.7px;
+}
+
+h2 {
+  font-size: 12pt;
+  color: #09695e;
+  margin: 17px 0 7px;
+  border-bottom: 1px solid #aac5c5;
+  padding-bottom: 4px;
+}
+
+h3 {
+  font-size: 11pt;
+  margin: 12px 0 4px;
+}
+
+p {
+  margin: 6px 0;
+}
+
+ul {
+  padding-left: 17px;
+  margin: 5px 0;
+}
+
+li {
+  margin: 4px 0;
+}
+
+.contact {
+  font-size: 9.6pt;
+}
+
+.hero {
+  padding-bottom: 12px;
+  border-bottom: 2px solid #173b51;
+}
+
+.role {
+  font-size: 14pt;
+  color: #09695e;
+  margin: 4px 0;
+}
+
+.visual {
+  padding: 13mm 12mm;
+  font-size: 10.5pt;
+  line-height: 1.32;
+}
+
+.visual .hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.visual img {
+  width: 25mm;
+  border-radius: 8px;
+}
+
+.cols {
+  display: grid;
+  grid-template-columns: 2.2fr 1fr;
+  gap: 20px;
+}
+
+.side {
+  border-left: 2px solid teal;
+  padding-left: 14px;
+  margin-top: 18px;
+  font-size: 10.4pt;
+}
+
+.side h2:first-child {
+  margin-top: 0;
+}
+
+.letter {
+  padding: 22mm;
+  font: 12pt/1.6 Georgia;
+}
+
+.letter p {
+  margin: 18px 0;
+  white-space: pre-line;
+}
+
+.letter h3 {
+  margin-top: 36px;
+  font: bold 15pt Arial;
+}
+
+.letter .hero {
+  font-family: Arial;
+}
+
+article:focus {
+  outline: 2px solid teal;
+  outline-offset: -2px;
+}
+
+article[hidden] {
+  display: none;
+}
+
+@media (max-width:850px) {
+  main {
+    grid-template-columns: 100%;
+    padding: 10px;
+  }
+}
+
+@page  {
+  size: A4;
+
+  margin: 0;
+}
+
+@media print {
+  body, main, #frame, section {
+    display: block !important;
+    background: white;
+    padding: 0;
+    margin: 0;
+    overflow: visible;
+  }
+
+  aside, nav, header, #status {
+    display: none !important;
+  }
+
+  article {
+    zoom: 1 !important;
+    outline: none !important;
+    min-height: 0;
+  }
+
+  h2, h3 {
+    break-after: avoid;
+  }
+
+  li, p {
+    break-inside: avoid;
+  }
+}
+
+.visual .cols {
+  grid-template-columns: 1.75fr 1fr;
+  gap: 15px;
+}
+
+.visual .side {
+  padding-left: 10px;
+  margin-top: 16px;
+}
+
+.visual h2 {
+  margin: 14px 0 6px;
+}
+
+.visual h3 {
+  margin: 9px 0 4px;
+  font-size: 10.4pt;
+}
+
+.visual .side h2 {
+  font-size: 11pt;
+  margin: 12px 0 5px;
+}
+
+.visual .side h2:first-child {
+  margin-top: 0;
+}
+
+.meter {
+  display: grid;
+  grid-template-columns: 1fr 29% 21px;
+  align-items: center;
+  gap: 4px;
+  line-height: 1.14;
+  min-height: 19px;
+  font: 9.2pt Arial;
+  break-inside: avoid;
+}
+
+.meter svg {
+  width: 100%;
+  height: auto;
+}
+
+.meter small {
+  font-size: 8pt;
+  text-align: right;
+}
+
+#chosen, #trace {
+  white-space: pre-line;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .visual {
+    padding: 10mm 11mm;
+  }
+
+  .visual .meter {
+    min-height: 18px;
+  }
+}
+
+#frame {
+  padding: 3px 0 12px;
+}
+
+article {
+  margin: auto;
+  min-height: 0;
+}
+
+section {
+  min-width: 0;
+}
+
+article:not(.letter) {
+  --gap: 5px;
+  font: 12pt/1.2 Arial,sans-serif;
+  padding: 10mm 11mm;
+}
+
+article:not(.letter) h2 {
+  margin: calc(4px + var(--gap)) 0 4px;
+  font-size: 13pt;
+  padding-bottom: 2px;
+}
+
+article:not(.letter) h3 {
+  margin: calc(2px + var(--gap)) 0 3px;
+  font-size: 12pt;
+}
+
+article:not(.letter) p, article:not(.letter) ul {
+  margin: 4px 0;
+}
+
+article:not(.letter) li {
+  margin: var(--gap) 0;
+}
+
+article:not(.letter) .hero {
+  padding-bottom: 7px;
+}
+
+.visual .hero img {
+  width: 21mm;
+}
+
+.visual .cols {
+  grid-template-columns: 1.9fr 1fr;
+}
+
+.visual .side {
+  margin-top: calc(4px + var(--gap));
+}
+
+.visual .side h2:first-child {
+  margin-top: 0;
+}
+
+.visual .meter {
+  font-size: 10pt;
+  min-height: calc(18px + var(--gap) * .55);
+  grid-template-columns: 1fr 25% 19px;
+}
+
+.visual .meter small {
+  font-size: 8.5pt;
+}
+
+.visual .relevant {
+  border-left: 3px solid #08786d;
+  padding-left: 7px;
+  list-style: none;
+  margin-left: -16px;
+}
+
+.relevant b, .key {
+  color: #065c55;
+  font-weight: bold;
+}
+
+.visual .meter.key {
+  font-weight: bold;
+}
+
+#review {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+#review div {
+  padding: 8px 0;
+  border-bottom: 1px solid #dae4e5;
+}
+
+#review span {
+  display: block;
+  color: #07695e;
+  margin-top: 3px;
+}
+
+#review .missing {
+  color: #8e4c15;
+}
+
+#view {
+  font-size: 13px;
+}
+
+@media screen {
+  article {
+    min-height: 297mm;
+    box-shadow: 0 1px 5px #16344724;
+  }
+
+  article.measure {
+    min-height: 0;
+  }
+
+  article.over {
+    background: linear-gradient(white 296.5mm,#bf5437 296.5mm 297mm,#fff6ef 297mm);
+  }
+}
+
+@media print {
+  #frame {
+    padding: 0;
+  }
+
+  article {
+    margin: 0;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}
+
+#validation {
+  font-size: 13px;
+  margin: 6px 0;
+}
+
+hr {
+  border: 1px solid #eef2f4;
+  margin: 18px 0;
+}
+
+#txt {
+  margin-left: auto;
+}
+
+.preserve { white-space: pre-line }
+@media print {
+  .workspace[hidden], .heading, #documents .card, #formats { display: none !important }
+  #output { margin: 0; padding: 0 }
+}

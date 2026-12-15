@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ApplyGenius</title>
+  <link rel="stylesheet" href="ApplyGenius.css">
+  <script defer src="vendor/pdfjs/pdfjs.js"></script>
+  <script defer src="ApplyGenius.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></symbol>
+    <symbol id="spark" viewBox="0 0 24 24"><path d="m10 3 2.5 7 6.5 2.5-6.5 2.5-2.5 7-2.5-7L1 12.5 7.5 10zM19 1v6m-3-3h6"/></symbol>
+    <symbol id="work" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 5 20 0m-10 1v3"/></symbol>
+    <symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M9 12h6m-6 4h6"/></symbol>
+    <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+  </svg>
+  <header>
+    <div class="bar">
+      <div class="brand"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="11" fill="#08786d"/><path d="M8 28 17 10h3l9 18h-5l-2-4h-8l-2 4z" fill="white"/><path d="m18 16 2.5 5h-5z" fill="#08786d"/><path d="m28 4 1.4 4.6L34 10l-4.6 1.4L28 16l-1.4-4.6L22 10l4.6-1.4z" fill="#a5f3d9"/></svg>Apply<span>Genius</span></div>
+      <nav id="steps" aria-label="Application workspace">
+        <button data-go="profile" aria-current="page"><svg><use href="#person"/></svg>Profile</button>
+        <button data-go="skills"><svg><use href="#spark"/></svg>Skills</button>
+        <button data-go="offer"><svg><use href="#work"/></svg>Job offer</button>
+        <button data-go="documents"><svg><use href="#doc"/></svg>Documents</button>
+      </nav>
+      <span class="local"><svg><use href="#lock"/></svg>Local only</span>
+    </div>
+  </header>
+  <main>
+    <section id="profile" class="workspace">
+      <div class="heading">
+        <div><h1>Your profile</h1><p>Import your CVs or enter your details below.</p></div>
+        <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
+      </div>
+      <div class="layout">
+        <div class="stack">
+          <div class="card">
+            <h2>Import CVs</h2>
+            <div id="drop">
+              <svg class="upload" viewBox="0 0 100 82" aria-hidden="true">
+                <rect x="17" y="13" width="46" height="57" rx="6" fill="#d3ede6" stroke="#88c6b8" transform="rotate(-13 40 40)"/>
+                <path d="M36 5h27l13 13v46q0 5-5 5H36q-5 0-5-5V10q0-5 5-5Z" fill="white" stroke="#327b73" stroke-width="2"/>
+                <path d="M62 6v13h13M41 28h23m-23 8h19m-19 8h11" stroke="#65a39a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+                <circle cx="71" cy="57" r="19" fill="#08786d" stroke="#f4fbf9" stroke-width="3"/>
+                <path d="M71 65V49m-7 7 7-7 7 7" stroke="white" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <strong>Drop your PDFs here</strong>
+              <p>One or more CVs for the same person</p>
+              <input id="pdfFiles" type="file" accept=".pdf,application/pdf" multiple hidden>
+              <button id="browse">Browse files</button>
+            </div>
+            <div id="progress" role="status"></div>
+            <div id="sources"></div>
+            <p class="note"><svg><use href="#lock"/></svg>PDFs are read on this device. Nothing is uploaded.</p>
+          </div>
+          <div class="card manage">
+            <h2>Profile options</h2>
+            <p id="mode">Your changes last until you close or reload this page.</p>
+            <button id="saveProfile">Save on this device</button>
+            <button id="sample">Use sample profile</button>
+            <button class="plain" id="clearProfile">Clear profile</button>
+            <div id="saved" role="status"></div>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="card">
+            <h2><svg><use href="#person"/></svg>Personal details</h2>
+            <div class="fields">
+              <label>Full name<input id="fullName" autocomplete="name" placeholder="Alex Morgan"></label>
+              <label>Professional title<input id="headline" placeholder="Data analyst"></label>
+              <label>Email<input id="email" type="email" autocomplete="email" placeholder="alex@example.com"></label>
+              <label>Phone<input id="phone" type="tel" autocomplete="tel" placeholder="+44 7700 900123"></label>
+              <label>Location<input id="location" placeholder="City, country"></label>
+              <label>LinkedIn<input id="linkedin" placeholder="linkedin.com/in/…"></label>
+            </div>
+            <label>Professional summary<textarea id="summary" rows="4" placeholder="Describe your background, strengths and goals."></textarea></label>
+          </div>
+          <div class="card">
+            <h2><svg><use href="#work"/></svg>Experience &amp; education</h2>
+            <label>Work experience<textarea id="experience" rows="7" placeholder="Add your roles, employers, dates and achievements."></textarea></label>
+            <label>Education<textarea id="education" rows="5" placeholder="Qualifications, institutions and dates"></textarea></label>
+            <label>Languages<textarea id="languages" rows="3" placeholder="Languages and proficiency"></textarea></label>
+            <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section id="skills" class="workspace" hidden>
+      <div class="heading"><div><h1>Skills</h1><p>Review the skills from your CVs and tailor your wording.</p></div><button class="primary" data-go="offer">Continue to job offer <svg><use href="#next"/></svg></button></div>
+      <div class="card">
+        <label>Skills and tools<textarea id="skillList" rows="5" placeholder="Separate skills with commas or line breaks."></textarea></label>
+        <h2>Phrase bank</h2>
+        <p>Import a TXT file or add entries below. Use [en], [es] or [ca] for each language. Enter one section, keyword list and phrase per line, separated by |.</p>
+        <details><summary>Supported sections</summary>Use profile for a summary, habilitat for a skill and carta for a cover letter paragraph. The sample profile also supports bove-bi, bove-app, bove-crm, veolia-projectes, veolia-bi and bloobirds.</details>
+        <input aria-label="Load phrase bank" type="file" id="loadbank" accept=".txt,text/plain">
+        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
+        <div id="validation" role="status"></div>
+        <button id="savebank">Download phrase bank</button>
+      </div>
+    </section>
+    <section id="offer" class="workspace" hidden>
+      <div class="heading"><div><h1>Job offer</h1><p>Describe the role and choose your document language.</p></div><button id="demo">Try an example</button></div>
+      <div class="card">
+        <div class="fields">
+          <label>Job title<input id="job" placeholder="Business Intelligence Analyst" maxlength="110"></label>
+          <label>Company<input id="org" placeholder="Optional" maxlength="90"></label>
+        </div>
+        <label>Responsibilities and requirements<textarea id="ad" rows="8" placeholder="Paste the job description here…"></textarea></label>
+        <label>Document language<select id="lang"><option value="2">English</option><option value="0">Catalan</option><option value="1">Spanish</option></select></label>
+        <label>Motivation (optional)<textarea id="why" rows="2" placeholder="Write in the language of the cover letter."></textarea></label>
+        <label id="focusLabel" hidden>Sample profile priority<select id="focus"><option value="">Automatic</option></select></label>
+        <label>Additional experience<textarea id="extra" rows="2" placeholder="This text will appear in both CVs."></textarea></label>
+        <div id="warning" role="alert"></div>
+        <button class="primary" id="make">Generate documents</button>
+        <button id="clear">New offer</button>
+      </div>
+    </section>
+    <section id="documents" class="workspace" hidden>
+      <div class="heading"><div><h1>Documents</h1><p>Review and edit your documents before exporting.</p></div><button data-go="offer">Edit job offer</button></div>
+      <div id="empty" class="card">Complete your profile and job offer to generate both CVs and a cover letter.</div>
+      <div id="output" hidden>
+        <nav id="formats" aria-label="Document type">
+          <button class="active">Visual CV</button><button>ATS CV</button><button>Cover letter</button>
+          <button id="txt">Download TXT</button><button id="pdf">Print / PDF</button><button id="view">Full width</button>
+        </nav>
+        <div id="status" role="status"></div>
+        <div id="frame">
+          <article class="visual" contenteditable="true"></article>
+          <article hidden contenteditable="true"></article>
+          <article class="letter" hidden contenteditable="true"></article>
+        </div>
+        <details class="card"><summary>Job match and selected phrases</summary><div id="match"></div><div id="chosen"></div><div id="review"></div><div id="trace"></div></details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
