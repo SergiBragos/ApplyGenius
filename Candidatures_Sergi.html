@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ca">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Candidatures · Sergi Martínez Bragós</title>
+    <link rel="stylesheet" href="Candidatures_Sergi.css">
+    <script defer src="Candidatures_Sergi.js"></script>
+  </head>
+  <body>
+    <header>
+      <b>SMB &nbsp; / &nbsp; Candidatures</b>
+      <span>Versió local · Sense connexió</span>
+    </header>
+
+    <main>
+      <aside>
+        <div class="line">
+          <strong>01 &nbsp; Oferta</strong>
+          <button id="demo">Prova un exemple</button>
+        </div>
+
+        <label for="job">Càrrec</label>
+        <input id="job" placeholder="Business Intelligence Analyst" maxlength="110">
+        <label for="org">Empresa</label>
+        <input id="org" placeholder="Opcional" maxlength="90">
+        <label for="ad">Funcions i requisits</label>
+        <textarea id="ad" rows="9" placeholder="Enganxa aquí el text de l’oferta…"></textarea>
+        <label for="lang">Idioma dels documents</label>
+        <select id="lang">
+          <option>Català</option>
+          <option>Castellà</option>
+          <option>Anglès</option>
+        </select>
+        <label for="why">Motivació per la plaça (opcional)</label>
+        <textarea id="why" rows="2" placeholder="Escriu una frase en l’idioma de la carta."></textarea>
+
+        <details>
+          <summary>Personalitza les prioritats</summary>
+          <select id="focus">
+            <option value="">Automàtic segons l’oferta</option>
+          </select>
+          <label for="extra">Experiència addicional confirmada</label>
+          <textarea id="extra" rows="3" placeholder="S’inclourà literalment al perfil dels dos CV."></textarea>
+        </details>
+
+        <details open>
+          <summary>El meu banc de frases</summary>
+          <small>Carrega Perfil_Sergi.txt o edita’l aquí. El perfil amb més etiquetes coincidents substitueix el resum base. En cas d’empat es prioritza el càrrec i després l’ordre del TXT. Cada experiència admet totes les frases diferents que coincideixin amb l’idioma i almenys una etiqueta. Dins de cada empresa, les frases seleccionades segueixen l’ordre del TXT. Les frases del sistema van al final. Desa els canvis abans de tancar.</small>
+          <input aria-label="Carrega el perfil" type="file" id="loadbank" accept=".txt,text/plain">
+          <details>
+            <summary>Edita les entrades</summary>
+            <textarea id="bank" aria-label="Banc de frases" rows="12"></textarea>
+          </details>
+          <button id="savebank">Desa el perfil TXT</button>
+          <div id="validation" role="status"></div>
+          <div id="chosen"></div>
+        </details>
+
+        <button class="primary" id="make">Genera els tres documents</button>
+        <div id="match" role="status"></div>
+        <div id="review"></div>
+        <details>
+          <summary>Frases adaptades</summary>
+          <div id="trace"></div>
+        </details>
+        <hr>
+        <small>Les regles locals adapten frases a partir del CV. Les barres reprodueixen la teva autoavaluació sobre 5. No validen nivells ni anys d’experiència. Els canvis es perden en regenerar o tancar.</small>
+        <p><button id="clear">Nova oferta</button></p>
+      </aside>
+
+      <section>
+        <nav>
+          <button class="active">CV visual</button>
+          <button>CV ATS</button>
+          <button>Carta</button>
+          <button id="txt">Baixa TXT</button>
+          <button id="pdf">Imprimeix / PDF</button>
+          <button id="view">Amplada completa</button>
+        </nav>
+        <div id="status"></div>
+        <div id="frame">
+          <article class="visual" contenteditable="true"></article>
+          <article hidden contenteditable="true"></article>
+          <article class="letter" hidden contenteditable="true"></article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
