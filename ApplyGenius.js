@@ -6,14 +6,89 @@ const $ = id => document.getElementById(id),
   tabs = [...document.querySelectorAll('#formats button')].slice(0, 3),
   val = id => $(id).value.trim(),
   esc = s => s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
-  norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 let L = 2,
   current = 0,
   dirty = false,
   changed = false;
 const t = s => s.split('|')[L] || s.split('|')[0];
 
-// Banc de frases. El lector accepta tant el text de l’editor com el d’un fitxer.
+// Keep older phrase banks readable, but use the current tags for selection and export.
+const tagKey = tag => tag.trim().normalize('NFC').toLowerCase();
+const oldTags = new Map([['habilitat', 'ability'], ['carta', 'letter']]);
+const reservedTags = new Set(['profile', 'perfil', 'ability', 'letter', 'language', ...oldTags.keys()]);
+const isWorkTag = tag => !reservedTags.has(tagKey(tag));
+function currentBankText(text) {
+  return text.replace(/^([ \t]*(?:#[ \t]*)?)(habilitat|carta)(?=[ \t]*\|)/gim,
+    (_, prefix, tag) => prefix + oldTags.get(tagKey(tag)));
+}
+
+// Language names are the only keywords for these entries. Keep the user's
+// wording and level, even when the offer uses a different language.
+const languageAliases = new Map();
+if (typeof Intl.DisplayNames === 'function') {
+  const locales = ['en', 'ca', 'es'].map(locale => new Intl.DisplayNames([locale], {type:'language'}));
+  const codes = 'ar bg ca cs da de el en es et eu fa fi fr ga gl he hi hr hu id it ja ko lt lv nl no pl pt ro ru sk sl sr sv th tr uk ur vi zh'.split(' ');
+  for (const code of codes) {
+    const names = locales.map(locale => norm(locale.of(code)));
+    if (code === 'es') names.push('castella', 'castellano', 'castilian');
+    if (code === 'nl') names.push('holandes');
+    const aliases = [...new Set(names)];
+    for (const name of aliases) languageAliases.set(name, aliases);
+  }
+}
+function languageKeys(name) {
+  const key = norm(name);
+  return languageAliases.get(key) || [key];
+}
+
+function selectLanguages(bank, language, job, offer) {
+  const selected = new Map();
+  // Prefer a localised entry, then English, then the original wording.
+  const order = [language, 2, 0, 1];
+  const items = bank.filter(e => e.slot === 'language')
+    .sort((a,b) => order.indexOf(a.lang) - order.indexOf(b.lang));
+  for (const item of items) {
+    const key = item.tags[0];
+    if (selected.has(key)) continue;
+    const hits = item.tags.filter(k => job.includes(' ' + k + ' ') || offer.includes(' ' + k + ' '));
+    selected.set(key, {...item, hits});
+  }
+  return [...selected.values()].sort((a,b) => Number(!!b.hits.length) - Number(!!a.hits.length));
+}
+
+function languagesHtml(entries, visual) {
+  if (!entries.length) return '';
+  const lines = entries.map(entry => {
+    const text = esc(entry.name + ' — ' + entry.phrase);
+    return entry.hits.length ? '<b class="key">' + text + '</b>' : text;
+  });
+  return '<h2>' + t('Idiomes|Idiomas|Languages') + '</h2><p class="preserve">'
+    + lines.join(visual ? '\n' : ' · ') + '</p>';
+}
+
+// Convert the old one-language-per-line field on load. Preserve ambiguous
+// lines as comments for review instead of guessing a level.
+function restoreLanguages(bank, text) {
+  if (!text?.trim()) return bank;
+  const known = new Set(parseBank(bank).entries.filter(e => e.slot === 'language').map(e => e.tags[0]));
+  const lines = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim().replace(/^[•–-]\s*/, '');
+    if (!line) continue;
+    const pair = line.match(/^(.+?)\s*[:·–—-]\s*(.+)$/) ||
+      line.match(/^(.+?)\s+([A-C][12]\+?|[1-5]\/5|native|fluent|basic|intermediate|advanced|professional|natiu|nativo|fluid|fluido)$/i);
+    if (!pair || /[|,;]/.test(line) || !norm(pair[1])) {
+      lines.push('# Check language: ' + line);
+      continue;
+    }
+    const key = languageKeys(pair[1])[0];
+    if (!known.has(key)) lines.push('language | ' + pair[1] + ' | ' + pair[2]);
+    known.add(key);
+  }
+  return lines.length ? lines.join('\n') + (bank ? '\n\n' + bank : '') : bank;
+}
+
 function parseBank(text) {
   let lang = 2,
     errors = [],
@@ -26,17 +101,20 @@ function parseBank(text) {
       if (lang < 0) errors.push(i + 1);
       return;
     }
-    let fields = line.split('|').map(z => z.trim()),
-      [slot, list, phrase] = fields;
-    slot = tagKey(slot);
-    if (slot === 'profile') slot = 'perfil';
-    let tags = [...new Set((list || '').split(',').map(norm).filter(Boolean))];
-    if (lang < 0 || fields.length !== 3 || !tags.length || !phrase || !slot || slot.includes(',')) {
+    const fields = line.split('|').map(z => z.trim());
+    const rawTag = tagKey(fields[0]);
+    const slot = rawTag === 'profile' ? 'perfil' : oldTags.get(rawTag) || rawTag;
+    const phrase = fields[2];
+    const name = fields[1] || '';
+    const tags = slot === 'language' ? languageKeys(name) : [...new Set(name.split(',').map(norm).filter(Boolean))];
+    const valid = fields.length === 3 && tags[0] && (slot !== 'language' || !name.includes(','));
+    if (lang < 0 || !valid || !phrase || !slot || slot.includes(',')) {
       errors.push(i + 1);
       return;
     }
     entries.push({
       slot,
+      ...(slot === 'language' ? {name} : {}),
       phrase,
       tags,
       lang,
@@ -62,7 +140,7 @@ function readBank() {
 
 function selectEntries(entries, language, jobText, adText) {
   let selected = [],
-    pool = entries.filter(e => e.lang === language).map(e => ({
+    pool = entries.filter(e => e.lang === language && e.slot !== 'language').map(e => ({
       ...e,
       hits: e.tags.filter(k => jobText.includes(' ' + k + ' ') || adText.includes(' ' + k + ' '))
     })).filter(e => e.hits.length).sort((a, b) => b.hits.length - a.hits.length);
@@ -73,7 +151,7 @@ function selectEntries(entries, language, jobText, adText) {
   for (const e of pool) {
     if (e.slot === 'perfil' && e !== winner) continue;
     const group = selected.filter(v => v.slot === e.slot);
-    const limit = isWorkTag(e.slot) ? Infinity : e.slot === 'habilitat' ? 4 : 1;
+    const limit = e.slot === 'ability' ? 4 : (e.slot === 'perfil' || e.slot === 'letter') ? 1 : Infinity;
     const key = str => str.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
     const duplicate = group.find(v => key(v.phrase) === key(e.phrase));
     if (duplicate) {
@@ -91,6 +169,33 @@ function selectEntries(entries, language, jobText, adText) {
 // A rating is optional and must be present in the user's own text.
 const ratingPattern = /\s+(?:·\s*)?([1-5])\s*\/\s*5$/;
 const ratingLabel = text => text.replace(ratingPattern, '');
+
+// Preserve the spelling and order of selected abilities. A generic rating can fill
+// a missing score, but must never override an explicit score in the phrase bank.
+function rankedSkills(entries, genericText, matches) {
+  const values = new Map();
+  const featured = new Set();
+  const keyOf = item => tagKey(ratingLabel(item)).replace(/\s+/g, ' ');
+  function add(text, fromBank) {
+    for (const raw of text.split(/[,\n;]/)) {
+      const item = raw.trim();
+      const key = keyOf(item);
+      if (!key) continue;
+      const previous = values.get(key);
+      if (!previous) values.set(key, item);
+      else if (!ratingPattern.test(previous) && ratingPattern.test(item)) {
+        values.set(key, previous + ' ' + item.match(ratingPattern)[1] + '/5');
+      }
+      if (fromBank) featured.add(key);
+    }
+  }
+  for (const entry of entries) if (entry.slot === 'ability') add(entry.phrase, true);
+  add(genericText, false);
+  const highlighted = item => featured.has(keyOf(item));
+  const priority = item => highlighted(item) ? 2 : Number(matches(item));
+  const ranked = [...values.values()].sort((a,b) => priority(b) - priority(a));
+  return {ranked, highlighted};
+}
 
 function visualList(heading, items, highlighted = () => false) {
   if (!items.length) return '';
@@ -159,7 +264,7 @@ $('loadbank').onchange = async e => {
   if (!f) return;
   try {
     if (val('bank') && !confirm('Replace the current phrase bank with this file?')) return;
-    $('bank').value = await f.text();
+    $('bank').value = currentBankText(await f.text());
     $('bank').oninput();
     invalidate();
   } catch {
@@ -172,7 +277,7 @@ $('loadbank').onchange = async e => {
 $('savebank').onclick = () => {
   let link = document.createElement('a');
   link.download = 'ApplyGenius_phrases.txt';
-  link.href = URL.createObjectURL(new Blob([$('bank').value], {
+  link.href = URL.createObjectURL(new Blob([currentBankText($('bank').value)], {
     type: 'text/plain;charset=utf-8'
   }));
   link.click();
@@ -314,18 +419,13 @@ function parseCV(lines) {
     if (/^(internships|becari|becario):/i.test(s))return '\n\n'+s;
     return /[.?!]$/.test(parts.experience[i-1])?'\n'+s:' '+s;
   }).join('');
-  const education=parts.education.map((s,i)=>!i?s:(/^[-•]|^\d{4}|thesis:|^TF[MG]/i.test(s)?'\n':/^[A-ZÀ-Ü -]{5,}/.test(s)?'\n\n':' ')+s).join('');
+  const education = parts.education.join('\n');
   return {text, fields:{fullName,email,phone,linkedin,location,
-    experience,education,
-    languages:unique(parts.languages.map(clean)).join('\n'),skillList:unique(skillList).join(', ')},
+    experience,education,skillList:unique(skillList).join(', ')},
     language:lines.some(r=>/^(about me|education|pro experience|work experience|professional experience|skills|languages)$/i.test(r.text))?'en':
       lines.some(r=>/^(idiomes|educació|experiència laboral)$/i.test(r.text))?'ca':'es'};
 }
 
-// A work tag identifies a position. The second column contains job keywords.
-const tagKey = tag => tag.trim().normalize('NFC').toLowerCase();
-const reservedTags = new Set(['profile', 'perfil', 'habilitat', 'carta']);
-const isWorkTag = tag => !reservedTags.has(tagKey(tag));
 const roleTags = text => [...new Set(text.split(/[,\n]+/).map(tagKey).filter(Boolean))];
 
 function splitExperience(text) {
@@ -460,17 +560,164 @@ function workHtml(roles, selected) {
   return sections ? '<h2>'+heading+'</h2>'+sections : '';
 }
 
+// Previous profiles stored free text. PDFs also arrive as lines, sometimes
+// wrapping the institution, dates or thesis onto a second line.
+function splitEducation(value) {
+  if (Array.isArray(value)) return value;
+  if (!value?.trim()) return [];
+  const degree = /^(?:bachelor|master|ph\.?d|b\.?sc|m\.?sc|b\.?a\.?|m\.?a\.?|mba|degree|diploma|certificate|certificat|certificado|grau|grado|màster|máster|postgrau|postgrado|post[- ]degree|doctorat|doctorado|licenciatura|curs|curso|course)\b/i;
+  const detail = /^(?:[-•]|TF[GM]\b|.*\bthesis:)/i;
+  const year = /\b(?:19|20)\d{2}\b/;
+  const blocks = [];
+  let block = [];
+  for (const raw of value.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) { block = []; continue; }
+    const startsDegree = !detail.test(line) && (degree.test(line) ||
+      (/^[A-ZÀ-Ü]{4,}\s/.test(line) && block.some(s => year.test(s))));
+    const datedEntry = !detail.test(line) && /[,·|]\s*(?:19|20)\d{2}/.test(line) &&
+      !/^(?:university|universitat|universidad|college|school|institut)\b/i.test(line) &&
+      block.some(s => year.test(s));
+    if (!block.length || startsDegree || datedEntry) {
+      block = [];
+      blocks.push(block);
+    }
+    block.push(line);
+  }
+  return blocks.map(lines => {
+    let qualification = lines.shift();
+    let institution = '', start = '', end = '';
+    const dates = /(?:^|[\s,·|])((?:19|20)\d{2})(?:\s*(?:-|–|—|\/|to)\s*((?:19|20)\d{2}|present|actualitat|actualidad))?$/i;
+    function takeDates(text) {
+      const match = text.match(dates);
+      if (!match) return text;
+      if (match[2]) { start = match[1]; end = match[2]; }
+      else end = match[1];
+      return text.slice(0,match.index).replace(/[\s,·|–—-]+$/,'');
+    }
+    qualification = takeDates(qualification);
+    const school = /\b(?:universit(?:y|at|é)|universidad|college|institut(?:e|o)?|school|escola|escuela)\b/i;
+    const separator = qualification.search(/\s+[·|–—]\s+|,\s+|\s+(?:-\s+)?(?=universit(?:y|at|é)\b|universidad\b)/i);
+    if (separator > 0) {
+      institution = qualification.slice(separator).replace(/^[\s,·|–—-]+/,'');
+      qualification = qualification.slice(0,separator);
+    }
+    if (!institution && lines[0] && school.test(lines[0]) && !detail.test(lines[0])) {
+      institution = end ? lines.shift() : takeDates(lines.shift());
+    }
+    if (institution && /^(?:university|universitat|universidad)$/i.test(institution) && lines.length && !year.test(lines[0])) {
+      institution += ' ' + lines.shift();
+    }
+    if (!end && lines.length) {
+      // A compound period may wrap onto the next line in a narrow PDF column.
+      if (year.test(lines[0]) && /^\d{4}\s*[-–—]/.test(lines[1] || '') && !detail.test(lines[1])) {
+        lines.splice(0, 2, lines[0] + ' ' + lines[1]);
+      }
+      const first = lines[0].replace(/^[-•]\s*/, '');
+      if (dates.exec(first)?.index === 0) {
+        takeDates(first);
+        lines.shift();
+      } else {
+        const years = first.match(/\b(?:19|20)\d{2}\b/g) || [];
+        if (years.length >= 2 && !/thesis:|^TF[MG]/i.test(first)) {
+          start = years[0];
+          end = years.at(-1);
+          // Keep the exact months and intermediate qualifications for review.
+        }
+      }
+    }
+    return {qualification, institution, start, end, description:lines.join('\n')};
+  });
+}
+
+function readEducation() {
+  return [...$('education').children].map(row => {
+    const entry = {};
+    for (const field of row.querySelectorAll('input,textarea')) {
+      if (field.value.trim()) entry[field.name] = field.value.trim();
+    }
+    return entry;
+  }).filter(entry => Object.keys(entry).length);
+}
+
+function numberEducation() {
+  const rows = [...$('education').children];
+  rows.forEach((row, i) => {
+    row.querySelector('legend span').textContent = i + 1;
+    row.querySelector('.move-up').disabled = i === 0;
+    row.querySelector('.move-down').disabled = i === rows.length - 1;
+  });
+}
+
+function appendEducation(entry) {
+  const row = $('educationTemplate').content.firstElementChild.cloneNode(true);
+  for (const field of row.querySelectorAll('input,textarea')) field.value = entry[field.name] || '';
+  row.querySelector('.move-up').onclick = () => {
+    row.previousElementSibling.before(row);
+    educationChanged();
+  };
+  row.querySelector('.move-down').onclick = () => {
+    row.nextElementSibling.after(row);
+    educationChanged();
+  };
+  row.querySelector('.remove-role').onclick = () => {
+    if ([...row.querySelectorAll('input,textarea')].some(field => field.value.trim()) &&
+        !confirm('Remove this qualification from your profile?')) return;
+    row.remove();
+    educationChanged();
+  };
+  $('education').append(row);
+  return row;
+}
+
+function educationChanged() {
+  edited.add('education');
+  numberEducation();
+  invalidate();
+}
+
+function showEducation(value) {
+  $('education').replaceChildren();
+  const records = splitEducation(value);
+  for (const entry of records.length ? records : [{}]) appendEducation(entry);
+  numberEducation();
+}
+
+$('addEducation').onclick = () => {
+  const row = appendEducation({});
+  numberEducation();
+  row.elements.namedItem('qualification').focus();
+};
+$('education').addEventListener('input', () => edited.add('education'));
+
+function educationHtml(records, language) {
+  const content = records.map(entry => {
+    const title = entry['qualification_' + language] || entry.qualification;
+    const description = entry['description_' + language] || entry.description;
+    const years = [entry.start, entry.end].filter(Boolean).join('–');
+    const heading = [title && '<strong>' + esc(title) + '</strong>', entry.institution && esc(entry.institution),
+      years && '<span class="education-years">' + esc(years) + '</span>'].filter(Boolean).join(' · ');
+    if (!heading && !description) return '';
+    return '<div class="cv-education">' + (heading ? '<div>' + heading + '</div>' : '')
+      + (description ? '<div class="preserve">' + esc(description) + '</div>' : '') + '</div>';
+  }).join('');
+  return content ? '<h2>' + t('Formació|Formación|Education') + '</h2>' + content : '';
+}
+
 function getField(key) {
-  return key === 'experience' ? readRoles() : val(key);
+  if (key === 'experience') return readRoles();
+  if (key === 'education') return readEducation();
+  return val(key);
 }
 function setField(key, value) {
   if (key === 'experience') showRoles(value);
+  else if (key === 'education') showEducation(value);
   else $(key).value = value || '';
 }
 
 // PDF sources stay in memory. Only the reviewed form is saved on explicit request.
 const profileKeys = ['fullName','email','phone','linkedin','location',
-  'experience','education','languages','skillList'];
+  'experience','education','skillList'];
 const profileValues = () => Object.fromEntries(profileKeys.map(key=>[key,getField(key)]));
 const storageKey = 'ApplyGenius.profile.v1';
 let sources = [], reading = false, pdfLibrary;
@@ -539,7 +786,7 @@ $('saveProfile').onclick = () => {
   try {
     const previous = localStorage.getItem(storageKey);
     if (previous && !confirm('Replace the profile saved in this browser with the current details and phrase bank?')) return;
-    localStorage.setItem(storageKey, JSON.stringify({fields:profileValues(), bank:$('bank').value, photo}));
+    localStorage.setItem(storageKey, JSON.stringify({fields:profileValues(), bank:currentBankText($('bank').value), photo}));
     updateStorageControls();
     $('saved').textContent = 'Saved in this browser. Source PDFs are not stored.';
   } catch {
@@ -561,10 +808,12 @@ $('loadProfile').onclick = () => {
       }
       setPhoto(saved.photo || '');
     }
-    $('bank').value = saved.bank || '';
+    const bank = currentBankText(saved.bank || '');
+    $('bank').value = saved.sampleMode ? bank : restoreLanguages(bank, saved.fields.languages);
     readBank();
     $('saved').textContent = saved.sampleMode
       ? 'This copy used the old demo. Only your phrase bank was restored.'
+      : $('bank').value !== bank ? 'Saved profile loaded. Review the languages at the top of your phrase bank.'
       : 'Saved profile loaded. Start a new profile before importing another person’s CV.';
   } catch {
     $('saved').textContent = 'The saved profile could not be loaded.';
@@ -649,7 +898,15 @@ function mergedFields() {
     const values=available.filter(s=>s.language===available[0].language).map(s=>s.fields[key]);
     fields[key]=values[0]||'';
     if(key==='skillList')fields[key]=unique(values.flatMap(s=>s.split(', '))).join(', ');
-    if(key==='education'||key==='experience'){
+    if (key === 'education') {
+      const records = new Map();
+      for (const entry of values.flatMap(splitEducation)) {
+        const id = [entry.qualification, entry.institution, entry.start, entry.end].map(norm).join('|');
+        if (!records.has(id) || records.get(id).description.length < entry.description.length) records.set(id, entry);
+      }
+      fields.education = [...records.values()];
+    }
+    if(key==='experience'){
       const blocks=new Map();
       for(const value of values){
         for(const block of value.split(/\n{2,}/)){
@@ -659,7 +916,6 @@ function mergedFields() {
       }
       fields[key]=[...blocks.values()].join('\n\n');
     }
-    if(key==='languages')fields[key]=values.sort((a,b)=>b.length-a.length)[0]||'';
   }
   return fields;
 }
@@ -774,23 +1030,19 @@ function renderDocuments() {
   const summary = own('perfil');
   const intro = textSection(t('Perfil professional|Perfil profesional|Professional profile'), summary);
   const work = workHtml(data.experience, entries);
-  const education = textSection(t('Formació|Formación|Education'), data.education);
-  const languageTitle = t('Idiomes|Idiomas|Languages');
-  const languages = textSection(languageTitle, data.languages);
+  const education = educationHtml(data.education, ['ca', 'es', 'en'][L]);
+  const languages = selectLanguages(bank, L, job, offer);
 
-  const bankSkills = entries.filter(e => e.slot === 'habilitat').map(e => e.phrase);
-  const list = unique([...data.skillList.split(/[,\n;]/), ...bankSkills.flatMap(s => s.split(/[,;]/))]
-    .map(s => s.trim()));
   const matches = skill => {
     const key = norm(ratingLabel(skill));
     return key && [job, offer].some(text => text.includes(' ' + key + ' '));
   };
-  const ranked = list.sort((a,b) => Number(matches(b)) - Number(matches(a)));
+  const {ranked, highlighted} = rankedSkills(entries, data.skillList, matches);
   const relevant = ranked.filter(matches);
   const tools = ranked.length ? '<h2>' + t('Habilitats|Habilidades|Skills') + '</h2><p>' +
-    ranked.map(s => matches(s) ? '<b class="key">' + esc(s) + '</b>' : esc(s)).join(' · ') + '</p>' : '';
-  const column = visualList(t('Habilitats|Habilidades|Skills'), ranked, matches)
-    + visualList(languageTitle, data.languages.split(/\n/).map(s => s.trim()).filter(Boolean));
+    ranked.map(s => highlighted(s) ? '<b class="key">' + esc(s) + '</b>' : esc(s)).join(' · ') + '</p>' : '';
+  const column = visualList(t('Habilitats|Habilidades|Skills'), ranked, highlighted)
+    + languagesHtml(languages, true);
 
   const contact = [data.email, data.phone, data.location, data.linkedin].filter(Boolean).map(esc).join(' · ');
   function header(withPhoto = false) {
@@ -802,13 +1054,13 @@ function renderDocuments() {
     ? '<div class="cols"><div>' + work + '</div><div class="side">' + column + '</div></div>'
     : work + column;
   pages[0].innerHTML = header(true) + intro + body + education;
-  pages[1].innerHTML = header() + intro + work + tools + languages + education;
+  pages[1].innerHTML = header() + intro + work + tools + languagesHtml(languages, false) + education;
 
   const role = val('job') + (val('org') ? t(' a | en | at ') + val('org') : '');
   const paragraphs = [
     t('Benvolgut equip de selecció,|Estimado equipo de selección:|Dear Hiring Team,'),
     t('Em presento a la vacant de |Me presento a la vacante de |I am applying for the position of ') + role + '.',
-    summary, own('carta'),
+    summary, own('letter'),
     t('M’agradaria parlar de com podria contribuir al vostre equip.|Me gustaría conversar sobre cómo podría contribuir a su equipo.|I would welcome the opportunity to discuss how I could contribute to your team.'),
     t('Cordialment,|Un saludo,|Kind regards,') + '\n' + data.fullName
   ];
@@ -822,9 +1074,15 @@ function renderDocuments() {
       ? 'Professional profile omitted. No ' + language + ' profile matched this job.'
       : 'Professional profile omitted. Add a ' + language + ' profile to the phrase bank.';
   }
-  $('match').textContent = relevant.length ? 'Matching skills · ' + relevant.join(', ') : 'No exact skill matches.';
-  $('chosen').textContent = entries.map(e => e.slot + ' · ' + e.hits.join(', ') + ' → ' + e.phrase).join('\n');
-  reviewRequirements(entries, ranked.map(ratingLabel));
+  const mentioned = languages.filter(e => e.hits.length).map(e => e.name);
+  $('match').textContent = [
+    relevant.length ? 'Matching skills · ' + relevant.join(', ') : '',
+    mentioned.length ? 'Matching languages · ' + mentioned.join(', ') : ''
+  ].filter(Boolean).join('\n') || 'No exact skill or language matches.';
+  const selected = entries.concat(languages);
+  $('chosen').textContent = selected.map(e => e.slot + (e.hits.length ? ' · ' + e.hits.join(', ') : '')
+    + ' → ' + (e.name ? e.name + ' — ' : '') + e.phrase).join('\n');
+  reviewRequirements(selected, ranked.map(ratingLabel));
 }
 
 function reviewRequirements(entries, skills) {
@@ -837,7 +1095,8 @@ function reviewRequirements(entries, skills) {
     const contains = k => text.includes(' ' + norm(k) + ' ');
     const refs = unique(entries.filter(e => e.hits.some(contains)).map(e => e.slot));
     const found = skills.filter(contains);
-    const missing = tools.filter(k => contains(k) && !found.some(s => norm(s) === norm(k)));
+    const levels = entries.filter(e => e.slot === 'language' && e.hits.some(contains)).map(e => norm(e.phrase));
+    const missing = tools.filter(k => contains(k) && !found.some(s => norm(s) === norm(k)) && !levels.includes(norm(k)));
     return '<div><b>' + (i + 1) + '.</b> ' + esc(line)
       + (refs.length ? '<span>Phrase bank · ' + esc(refs.join(', ')) + '</span>' : '')
       + (found.length ? '<span>CV tools · ' + esc(found.join(', ')) + '</span>' : '')
@@ -869,5 +1128,6 @@ function generate(){
 
 window.addEventListener('resize', fit);
 showRoles([]);
+showEducation([]);
 updateStorageControls();
 readBank();

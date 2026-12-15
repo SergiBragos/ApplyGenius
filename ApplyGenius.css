@@ -80,26 +80,26 @@ input::placeholder, textarea::placeholder { color: #81909f }
   #formats #txt { margin-left: 0 }
 }
 
-.work-card > p, .work-role p, .tag-info, #unassigned {
+.work-card > p, .education-card p, .work-role p, .tag-info, #unassigned {
   font-size: 13px;
   color: #586d7d;
   overflow-wrap: anywhere;
 }
-.work-role {
+.work-role, .education-entry {
   min-width: 0;
   margin: 22px 0 0;
   padding: 8px 18px 12px;
   border: 1px solid #d6e1e7;
   border-radius: 12px;
 }
-.work-role legend {
+.work-role legend, .education-entry legend {
   padding: 0 7px;
   margin-left: -7px;
   color: #08786d;
   font-size: 14px;
   font-weight: 650;
 }
-.work-role label { margin-top: 12px }
+.work-role label, .education-entry label { margin-top: 12px }
 .work-role textarea[name="tags"] { min-height: 44px; field-sizing: content }
 .role-footer, .tag-options { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-top: 12px }
 .tag-options:empty { display: none }
@@ -110,11 +110,16 @@ input::placeholder, textarea::placeholder { color: #81909f }
 .remove-role { padding: 5px 8px; font-size: 13px; border-color: transparent; color: #9e402f }
 .remove-role:hover { color: #8e2d1f; background: #fff3f0; border-color: #f3d9d4 }
 .work-role .original { margin: 5px 0 6px }
-.work-role summary { font-size: 13px; color: #516677 }
-#addExperience { color: #07695e }
+.work-role summary, .education-entry summary { font-size: 13px; color: #516677 }
+#addExperience, #addEducation { color: #07695e }
+.education-order { display: flex; gap: 6px; flex-wrap: wrap }
+.education-order button { font-size: 13px; padding: 5px 9px }
+.education-order button:disabled { opacity: .4 }
+.education-entry details { margin: 14px 0 }
+.education-entry .role-footer { border-top: 1px solid #e1e9ed; padding-top: 12px }
 #unassigned { color: #8e4c15 }
 @media (max-width: 600px) {
-  .work-role { padding-inline: 12px }
+  .work-role, .education-entry { padding-inline: 12px }
 }
 
 .full-name { grid-column: 1 / -1 }
@@ -439,12 +444,13 @@ article:not(.letter) .hero {
   margin-left: -16px;
 }
 
-.relevant b, .key {
+.relevant b {
   color: #065c55;
   font-weight: bold;
 }
 
-.visual .meter.key {
+article .key {
+  color: #08733d;
   font-weight: bold;
 }
 
@@ -514,6 +520,9 @@ hr {
 }
 
 .preserve { white-space: pre-line }
+.cv-education { break-inside: avoid; margin: 4px 0 }
+.cv-education + .cv-education { margin-top: calc(3px + var(--gap) * .5) }
+.education-years { white-space: nowrap }
 @media print {
   .workspace[hidden], .heading, #documents .card, #formats { display: none !important }
   #output { margin: 0; padding: 0 }

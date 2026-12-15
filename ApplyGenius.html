@@ -12,6 +12,7 @@
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></symbol>
     <symbol id="spark" viewBox="0 0 24 24"><path d="m10 3 2.5 7 6.5 2.5-6.5 2.5-2.5 7-2.5-7L1 12.5 7.5 10zM19 1v6m-3-3h6"/></symbol>
+    <symbol id="cap" viewBox="0 0 24 24"><path d="m2 9 10-5 10 5-10 5zM6 11v6q6 5 12 0v-6m4-2v7"/></symbol>
     <symbol id="work" viewBox="0 0 24 24"><rect x="2" y="7" width="20" height="14" rx="3"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 5 20 0m-10 1v3"/></symbol>
     <symbol id="doc" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7l-5-5v5h5M9 12h6m-6 4h6"/></symbol>
     <symbol id="next" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
@@ -117,12 +118,44 @@
               </fieldset>
             </template>
           </div>
-          <div class="card">
-            <h2>Education &amp; languages</h2>
-            <label>Education<textarea id="education" rows="5" placeholder="Qualifications, institutions and dates"></textarea></label>
-            <label>Languages<textarea id="languages" rows="3" placeholder="One per line, e.g. Spanish B2 or English 5/5"></textarea></label>
-            <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
+          <div class="card education-card">
+            <h2><svg><use href="#cap"/></svg>Education</h2>
+            <p>Add one qualification per entry. Both CVs use the order shown here.</p>
+            <div id="education"></div>
+            <button type="button" id="addEducation">+ Add education</button>
+            <template id="educationTemplate">
+              <fieldset class="education-entry">
+                <legend>Qualification <span></span></legend>
+                <div class="fields">
+                  <label>Qualification<input name="qualification" placeholder="BSc in Economics"></label>
+                  <label>Institution<input name="institution" placeholder="University or training provider"></label>
+                  <label>Start year<input name="start" inputmode="numeric" maxlength="4" placeholder="2020"></label>
+                  <label>End year<input name="end" placeholder="2024 or Present"></label>
+                </div>
+                <label>Description (optional)<textarea name="description" rows="2" placeholder="Specialisation, honours or final project"></textarea></label>
+                <details>
+                  <summary>Translations (optional)</summary>
+                  <p>Leave a field blank to use the original wording above.</p>
+                  <div class="fields">
+                    <label>Qualification in English<input name="qualification_en" lang="en"></label>
+                    <label>Description in English<textarea name="description_en" lang="en" rows="1"></textarea></label>
+                    <label>Qualification in Catalan<input name="qualification_ca" lang="ca"></label>
+                    <label>Description in Catalan<textarea name="description_ca" lang="ca" rows="1"></textarea></label>
+                    <label>Qualification in Spanish<input name="qualification_es" lang="es"></label>
+                    <label>Description in Spanish<textarea name="description_es" lang="es" rows="1"></textarea></label>
+                  </div>
+                </details>
+                <div class="role-footer">
+                  <div class="education-order">
+                    <button type="button" class="move-up">↑ Move up</button>
+                    <button type="button" class="move-down">↓ Move down</button>
+                  </div>
+                  <button type="button" class="remove-role">Remove</button>
+                </div>
+              </fieldset>
+            </template>
           </div>
+          <button class="primary" data-go="skills">Continue to skills <svg><use href="#next"/></svg></button>
         </div>
       </div>
     </section>
@@ -136,9 +169,13 @@
         <h2>Phrase bank</h2>
         <p>Import a TXT file or write one phrase per line under [en], [es] or [ca]. Use <code>profile</code> or <code>perfil</code> for your professional profile.</p>
         <p>Both CVs use the profile with the most matching keywords in the selected language. Ties go to the most job title matches, then the first entry. Without a match, the profile is omitted.</p>
-        <details><summary>Other sections</summary>Use <code>habilitat</code> for skills and <code>carta</code> for a cover letter paragraph. For work experience, use a tag assigned to a position in Profile. Each phrase needs at least one keyword in the job title or description.</details>
+        <p>List one language per line, for example <code>language | English | fluent</code> or <code>language | Spanish | native</code>. Both CVs show all languages, with those mentioned in the job offer first and in green.</p>
+        <details><summary>Skills, cover letter and work experience</summary>
+          <p>Use <code>ability | keywords | skills</code> for skills that should appear first in green. Separate skills with commas and add an optional rating, such as <code>SQL 4/5</code>.</p>
+          <p>Use <code>letter | keywords | paragraph</code> for the cover letter. For work experience, use a tag assigned to a position in Profile. Each of these entries needs at least one matching keyword in the job title or description.</p>
+        </details>
         <input aria-label="Load phrase bank" type="file" id="loadbank" accept=".txt,text/plain">
-        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;profile | SQL, reporting | Data analyst specialising in SQL reporting.&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;habilitat | data, SQL | SQL and data modelling"></textarea>
+        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;profile | SQL, reporting | Data analyst specialising in SQL reporting.&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;ability | reporting | SQL 4/5, Data modelling&#10;language | Catalan | native&#10;language | English | fluent&#10;letter | reporting | I enjoy making complex reports easy to use."></textarea>
         <div id="validation" role="status"></div>
         <div id="unassigned" role="status"></div>
         <button id="savebank">Download phrase bank</button>
