@@ -444,9 +444,8 @@ article:not(.letter) .hero {
   margin-left: -16px;
 }
 
-.relevant b {
+.relevant span {
   color: #065c55;
-  font-weight: bold;
 }
 
 article .key {

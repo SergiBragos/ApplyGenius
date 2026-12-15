@@ -552,7 +552,7 @@ function workHtml(roles, selected) {
       const key = entry.phrase.normalize('NFC').replace(/\s+/g,' ').toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      bullets.push('<li class="relevant"><b>'+esc(entry.phrase)+'</b></li>');
+      bullets.push('<li class="relevant"><span>'+esc(entry.phrase)+'</span></li>');
     }
     return (label ? '<h3>'+esc(label)+'</h3>' : '') +
       (bullets.length ? '<ul>'+bullets.join('')+'</ul>' : '');
