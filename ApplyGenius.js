@@ -16,7 +16,8 @@ const t = s => s.split('|')[L] || s.split('|')[0];
 // Keep older phrase banks readable, but use the current tags for selection and export.
 const tagKey = tag => tag.trim().normalize('NFC').toLowerCase();
 const oldTags = new Map([['habilitat', 'ability'], ['carta', 'letter']]);
-const reservedTags = new Set(['profile', 'perfil', 'ability', 'letter', 'language', ...oldTags.keys()]);
+const skillSlots = ['ability-tech', 'ability-core', 'ability'];
+const reservedTags = new Set(['profile', 'perfil', ...skillSlots, 'letter', 'language', ...oldTags.keys()]);
 const isWorkTag = tag => !reservedTags.has(tagKey(tag));
 function currentBankText(text) {
   return text.replace(/^([ \t]*(?:#[ \t]*)?)(habilitat|carta)(?=[ \t]*\|)/gim,
@@ -151,7 +152,7 @@ function selectEntries(entries, language, jobText, adText) {
   for (const e of pool) {
     if (e.slot === 'perfil' && e !== winner) continue;
     const group = selected.filter(v => v.slot === e.slot);
-    const limit = e.slot === 'ability' ? 4 : (e.slot === 'perfil' || e.slot === 'letter') ? 1 : Infinity;
+    const limit = skillSlots.includes(e.slot) ? 4 : (e.slot === 'perfil' || e.slot === 'letter') ? 1 : Infinity;
     const key = str => str.normalize('NFC').replace(/\s+/g, ' ').toLowerCase();
     const duplicate = group.find(v => key(v.phrase) === key(e.phrase));
     if (duplicate) {
@@ -172,11 +173,17 @@ const ratingLabel = text => text.replace(ratingPattern, '');
 
 // Preserve the spelling and order of selected abilities. A generic rating can fill
 // a missing score, but must never override an explicit score in the phrase bank.
-function rankedSkills(entries, genericText, matches) {
+function rankedSkills(entries, data, matches, bank) {
+  const categories = new Map();
+  const defaults = new Map();
   const values = new Map();
   const featured = new Set();
   const keyOf = item => tagKey(ratingLabel(item)).replace(/\s+/g, ' ');
-  function add(text, fromBank) {
+  for (const entry of bank) {
+    if (entry.lang !== L || !skillSlots.slice(0, 2).includes(entry.slot)) continue;
+    for (const item of entry.phrase.split(/[,;\n]/)) defaults.set(keyOf(item.trim()), entry.slot);
+  }
+  function add(text, slot, fromBank = false) {
     for (const raw of text.split(/[,\n;]/)) {
       const item = raw.trim();
       const key = keyOf(item);
@@ -186,15 +193,26 @@ function rankedSkills(entries, genericText, matches) {
       else if (!ratingPattern.test(previous) && ratingPattern.test(item)) {
         values.set(key, previous + ' ' + item.match(ratingPattern)[1] + '/5');
       }
+      if (!categories.has(key) || categories.get(key) === 'ability') {
+        categories.set(key, slot === 'ability' ? defaults.get(key) || slot : slot);
+      }
       if (fromBank) featured.add(key);
     }
   }
-  for (const entry of entries) if (entry.slot === 'ability') add(entry.phrase, true);
-  add(genericText, false);
+  for (const entry of entries) if (skillSlots.includes(entry.slot)) add(entry.phrase, entry.slot, true);
+  add(data.techSkills, 'ability-tech');
+  add(data.coreSkills, 'ability-core');
+  add(data.skillList, 'ability');
   const highlighted = item => featured.has(keyOf(item));
   const priority = item => highlighted(item) ? 2 : Number(matches(item));
   const ranked = [...values.values()].sort((a,b) => priority(b) - priority(a));
-  return {ranked, highlighted};
+  const groups = skillSlots.map((slot, i) => ({
+    heading: t(['Habilitats tècniques|Habilidades técnicas|Technical skills',
+      'Competències personals|Competencias personales|Core skills',
+      'Altres habilitats|Otras habilidades|Other skills'][i]),
+    items: ranked.filter(item => categories.get(keyOf(item)) === slot)
+  })).filter(group => group.items.length);
+  return {ranked, highlighted, groups};
 }
 
 function visualList(heading, items, highlighted = () => false) {
@@ -365,7 +383,9 @@ const headings = {
   summary: /^(about( me)?|personal (statement|profile)|profile|professional (profile|summary)|summary|career summary|objective|sobre mi|perfil( professional| profesional)?|resum(en)?( professional| profesional)?)$/,
   experience: /^((pro|professional|work|employment|relevant|career) )?(work experience|experience|employment|history|experiencia( professional| profesional| laboral)?|trajectoria professional|historial laboral)$/,
   education: /^(education( and training)?|academic (background|qualifications)|qualifications|educacio|educacion|formacio(n)?( academica)?)$/,
-  skillList: /^(skills|skills and tools|skills and abilities|technical skills|technologies|tech abilities|core skills|core competencies|soft skills|hard skills|technical expertise|tools and technologies|competencies( tecnologiques)?|competencias( tecnologicas)?|habilitats|habilidades|eines i tecnologies|herramientas y tecnologias)$/,
+  techSkills: /^(technical skills|technologies|tech abilities|hard skills|technical expertise|tools and technologies|competencies tecnologiques|competencias tecnologicas|habilitats tecniques|habilidades tecnicas|eines i tecnologies|herramientas y tecnologias)$/,
+  coreSkills: /^(core skills|core competencies|soft skills|people skills|competencies personals|competencias personales|habilitats personals|habilidades personales)$/,
+  skillList: /^(other skills|altres habilitats|otras habilidades|skills|skills and tools|skills and abilities|competencies|competencias|habilitats|habilidades)$/,
   languages: /^(languages?( spoken| skills)?|idiomes|idiomas|llengues)$/,
   other: /^(interests.*|intereses.*|interessos.*|hobbies.*|contact( information| details)?|contacto|contacte|certifications?|references|projects|awards|personal details|curriculum vitae|resume|cv)$/
 };
@@ -389,7 +409,7 @@ function parseCV(lines) {
   const contact = index < 0 ? [] : lines.slice(index+1,index+7).map(r=>r.text);
   const locationLine = contact.find(s=>/^[\p{L} .’'-]+,\s*[\p{L} \d.’'-]+$/u.test(s) && s.length<60 && !sectionName(s));
   const location = locationLine?.replace(/,.*\d.*/, '') || '';
-  const parts={experience:[],education:[],languages:[],skillList:[]};
+  const parts={experience:[],education:[],languages:[],skillList:[],techSkills:[],coreSkills:[]};
   let current;
   for(const row of lines){
     const s=row.text;
@@ -408,9 +428,9 @@ function parseCV(lines) {
     if(parts[current]) parts[current].push(s);
   }
   const clean=s=>s.replace(/^[•–-]\s*/,'').trim();
-  const skillList=parts.skillList.flatMap(line=>clean(line)
-    .split(/[,;|•]|\.\s+/))
-    .map(s=>s.trim().replace(/\.$/,'')).filter(s=>s && s.length<90);
+  const parseSkills=lines=>unique(lines.flatMap(line=>clean(line)
+    .split(/[,;|•]|\s+·\s+|\.\s+/))
+    .map(s=>s.trim().replace(/\.$/,'')).filter(s=>s && s.length<90)).join(', ');
   const experience=parts.experience.map((s,i)=> {
     if (!i) return s;
     if (/^[-•–]/.test(s)) return '\n• '+clean(s);
@@ -421,7 +441,8 @@ function parseCV(lines) {
   }).join('');
   const education = parts.education.join('\n');
   return {text, fields:{fullName,email,phone,linkedin,location,
-    experience,education,skillList:unique(skillList).join(', ')},
+    experience,education,skillList:parseSkills(parts.skillList),
+    techSkills:parseSkills(parts.techSkills),coreSkills:parseSkills(parts.coreSkills)},
     language:lines.some(r=>/^(about me|education|pro experience|work experience|professional experience|skills|languages)$/i.test(r.text))?'en':
       lines.some(r=>/^(idiomes|educació|experiència laboral)$/i.test(r.text))?'ca':'es'};
 }
@@ -552,10 +573,10 @@ function workHtml(roles, selected) {
       const key = entry.phrase.normalize('NFC').replace(/\s+/g,' ').toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      bullets.push('<li class="relevant"><span>'+esc(entry.phrase)+'</span></li>');
+      bullets.push('<li class="relevant">· '+esc(entry.phrase)+'</li>');
     }
     return (label ? '<h3>'+esc(label)+'</h3>' : '') +
-      (bullets.length ? '<ul>'+bullets.join('')+'</ul>' : '');
+      (bullets.length ? '<ul class="work-points">'+bullets.join('')+'</ul>' : '');
   }).join('');
   return sections ? '<h2>'+heading+'</h2>'+sections : '';
 }
@@ -717,7 +738,7 @@ function setField(key, value) {
 
 // PDF sources stay in memory. Only the reviewed form is saved on explicit request.
 const profileKeys = ['fullName','email','phone','linkedin','location',
-  'experience','education','skillList'];
+  'experience','education','skillList','techSkills','coreSkills'];
 const profileValues = () => Object.fromEntries(profileKeys.map(key=>[key,getField(key)]));
 const storageKey = 'ApplyGenius.profile.v1';
 let sources = [], reading = false, pdfLibrary;
@@ -897,7 +918,7 @@ function mergedFields() {
     const available=preferred.filter(source=>source.fields[key]);
     const values=available.filter(s=>s.language===available[0].language).map(s=>s.fields[key]);
     fields[key]=values[0]||'';
-    if(key==='skillList')fields[key]=unique(values.flatMap(s=>s.split(', '))).join(', ');
+    if(['skillList','techSkills','coreSkills'].includes(key))fields[key]=unique(values.flatMap(s=>s.split(', '))).join(', ');
     if (key === 'education') {
       const records = new Map();
       for (const entry of values.flatMap(splitEducation)) {
@@ -1037,11 +1058,11 @@ function renderDocuments() {
     const key = norm(ratingLabel(skill));
     return key && [job, offer].some(text => text.includes(' ' + key + ' '));
   };
-  const {ranked, highlighted} = rankedSkills(entries, data.skillList, matches);
+  const {ranked, highlighted, groups} = rankedSkills(entries, data, matches, bank);
   const relevant = ranked.filter(matches);
-  const tools = ranked.length ? '<h2>' + t('Habilitats|Habilidades|Skills') + '</h2><p>' +
-    ranked.map(s => highlighted(s) ? '<b class="key">' + esc(s) + '</b>' : esc(s)).join(' · ') + '</p>' : '';
-  const column = visualList(t('Habilitats|Habilidades|Skills'), ranked, highlighted)
+  const tools = groups.map(({heading, items}) => '<h2>' + heading + '</h2><p>' +
+    items.map(s => highlighted(s) ? '<b class="key">' + esc(s) + '</b>' : esc(s)).join(' · ') + '</p>').join('');
+  const column = groups.map(({heading, items}) => visualList(heading, items, highlighted)).join('')
     + languagesHtml(languages, true);
 
   const contact = [data.email, data.phone, data.location, data.linkedin].filter(Boolean).map(esc).join(' · ');

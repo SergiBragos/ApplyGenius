@@ -162,20 +162,25 @@
     <section id="skills" class="workspace" hidden>
       <div class="heading"><div><h1>Skills</h1><p>Review the skills from your CVs and tailor your wording.</p></div><button class="primary" data-go="offer">Continue to job offer <svg><use href="#next"/></svg></button></div>
       <div class="card">
-        <h2 id="skillListTitle">Skills and tools</h2>
+        <h2 id="skillListTitle">Skills by category</h2>
         <p id="skillListHelp">List one skill or tool per line, or separate them with commas. To rate a skill, add a space after its name and a score from <code>1/5</code> to <code>5/5</code>, as in <code>SQL 4/5</code>.</p>
         <p id="skillListDisplay">The visual CV shows a bar for each rated skill. Leave out the score to show just the name.</p>
-        <textarea id="skillList" aria-labelledby="skillListTitle" aria-describedby="skillListHelp skillListDisplay" rows="5" placeholder="SQL 4/5, Project planning 5/5, Excel"></textarea>
+        <label for="techSkills">Technical skills</label>
+        <textarea id="techSkills" rows="3" placeholder="SQL 4/5, Power BI, Excel"></textarea>
+        <label for="coreSkills">Core skills</label>
+        <textarea id="coreSkills" rows="3" placeholder="Communication, Teamwork, Customer focus"></textarea>
+        <label for="skillList">Other skills</label>
+        <textarea id="skillList" aria-describedby="skillListHelp skillListDisplay" rows="2" placeholder="Move uncategorised skills to either list above"></textarea>
         <h2>Phrase bank</h2>
         <p>Import a TXT file or write one phrase per line under [en], [es] or [ca]. Use <code>profile</code> or <code>perfil</code> for your professional profile.</p>
         <p>Both CVs use the profile with the most matching keywords in the selected language. Ties go to the most job title matches, then the first entry. Without a match, the profile is omitted.</p>
         <p>List one language per line, for example <code>language | English | fluent</code> or <code>language | Spanish | native</code>. Both CVs show all languages, with those mentioned in the job offer first and in green.</p>
         <details><summary>Skills, cover letter and work experience</summary>
-          <p>Use <code>ability | keywords | skills</code> for skills that should appear first in green. Separate skills with commas and add an optional rating, such as <code>SQL 4/5</code>.</p>
+          <p>Use <code>ability-tech</code> for technical skills and <code>ability-core</code> for personal and interpersonal skills. Up to four matching entries per category appear first in green. Older <code>ability</code> entries still work. Separate skills with commas and add an optional rating, such as <code>SQL 4/5</code>.</p>
           <p>Use <code>letter | keywords | paragraph</code> for the cover letter. For work experience, use a tag assigned to a position in Profile. Each of these entries needs at least one matching keyword in the job title or description.</p>
         </details>
         <input aria-label="Load phrase bank" type="file" id="loadbank" accept=".txt,text/plain">
-        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;profile | SQL, reporting | Data analyst specialising in SQL reporting.&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;ability | reporting | SQL 4/5, Data modelling&#10;language | Catalan | native&#10;language | English | fluent&#10;letter | reporting | I enjoy making complex reports easy to use."></textarea>
+        <textarea id="bank" aria-label="Phrase bank" rows="10" placeholder="[en]&#10;profile | SQL, reporting | Data analyst specialising in SQL reporting.&#10;acme-bi | SQL, reporting | I built SQL reports.&#10;ability-tech | reporting | SQL 4/5, Data modelling&#10;ability-core | stakeholders | Communication&#10;language | Catalan | native&#10;language | English | fluent&#10;letter | reporting | I enjoy making complex reports easy to use."></textarea>
         <div id="validation" role="status"></div>
         <div id="unassigned" role="status"></div>
         <button id="savebank">Download phrase bank</button>

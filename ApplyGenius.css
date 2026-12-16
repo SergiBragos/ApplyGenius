@@ -437,15 +437,15 @@ article:not(.letter) .hero {
   font-size: 8.5pt;
 }
 
-.visual .relevant {
-  border-left: 3px solid #08786d;
-  padding-left: 7px;
+article ul.work-points {
   list-style: none;
-  margin-left: -16px;
+  padding-left: 0;
 }
 
-.relevant span {
-  color: #065c55;
+article .relevant {
+  color: #000;
+  padding-left: .8em;
+  text-indent: -.8em;
 }
 
 article .key {
