@@ -58,10 +58,15 @@ function selectLanguages(bank, language, job, offer) {
   return [...selected.values()].sort((a,b) => Number(!!b.hits.length) - Number(!!a.hits.length));
 }
 
+// Keep the bank editable. Match, deduplicate and rate plain text only.
+const highlightPattern = /\*\*([^*\r\n]+)\*\*/g;
+const plainPhrase = text => text.replace(highlightPattern, '$1');
+const phraseHtml = text => esc(text).replace(highlightPattern, '<span class="highlight">$1</span>');
+
 function languagesHtml(entries, visual) {
   if (!entries.length) return '';
   const lines = entries.map(entry => {
-    const text = esc(entry.name + ' — ' + entry.phrase);
+    const text = phraseHtml(entry.rawName) + ' — ' + phraseHtml(entry.rawPhrase);
     return entry.hits.length ? '<b class="key">' + text + '</b>' : text;
   });
   return '<h2>' + t('Idiomes|Idiomas|Languages') + '</h2><p class="preserve">'
@@ -105,8 +110,10 @@ function parseBank(text) {
     const fields = line.split('|').map(z => z.trim());
     const rawTag = tagKey(fields[0]);
     const slot = rawTag === 'profile' ? 'perfil' : oldTags.get(rawTag) || rawTag;
-    const phrase = fields[2];
-    const name = fields[1] || '';
+    const rawPhrase = fields[2] || '';
+    const rawName = fields[1] || '';
+    const phrase = plainPhrase(rawPhrase);
+    const name = plainPhrase(rawName);
     const tags = slot === 'language' ? languageKeys(name) : [...new Set(name.split(',').map(norm).filter(Boolean))];
     const valid = fields.length === 3 && tags[0] && (slot !== 'language' || !name.includes(','));
     if (lang < 0 || !valid || !phrase || !slot || slot.includes(',')) {
@@ -115,7 +122,8 @@ function parseBank(text) {
     }
     entries.push({
       slot,
-      ...(slot === 'language' ? {name} : {}),
+      ...(slot === 'language' ? {name, rawName} : {}),
+      rawPhrase,
       phrase,
       tags,
       lang,
@@ -160,6 +168,7 @@ function selectEntries(entries, language, jobText, adText) {
       if (e.position < duplicate.position) {
         duplicate.position = e.position;
         duplicate.phrase = e.phrase;
+        duplicate.rawPhrase = e.rawPhrase;
       }
     } else if (group.length < limit) selected.push(e);
   }
@@ -225,7 +234,7 @@ function visualList(heading, items, highlighted = () => false) {
     return '<div class="meter' + (highlighted(item) ? ' key' : '') + '"><span>' + label + '</span>'
       + '<svg contenteditable="false" viewBox="0 0 75 7" width="75" height="7" aria-hidden="true">'
       + '<rect width="75" height="7" rx="3" fill="#dbe6e8"/>'
-      + '<rect width="' + (15 * value) + '" height="7" rx="3" fill="#09695e"/></svg>'
+      + '<rect width="' + (15 * value) + '" height="7" rx="3" class="level"/></svg>'
       + '<small>' + value + '/5</small></div>';
   });
   const separator = items.some(item => ratingPattern.test(item)) ? '' : ' · ';
@@ -265,6 +274,19 @@ function fit() {
     + Math.round(z * 100) + ' % · ' + (over ? 'Text exceeds one A4 page. Shorten it before printing. ' : '')
     + 'Click the document to edit. Print at 100% on A4 with headers and footers off.';
 }
+
+// Recolour existing documents without rebuilding their editable content.
+function setColour(value) {
+  const choices = [...$('palette').querySelectorAll('input')];
+  const choice = choices.find(input => input.value === value) || choices[0];
+  choice.checked = true;
+  $('frame').dataset.colour = choice.value;
+}
+$('palette').onchange = event => {
+  setColour(event.target.value);
+  $('saved').textContent = '';
+};
+setColour('green');
 
 // Controls de l’oferta, el perfil i l’exportació
 $('editBank').onclick = () => {
@@ -573,7 +595,7 @@ function workHtml(roles, selected) {
       const key = entry.phrase.normalize('NFC').replace(/\s+/g,' ').toLowerCase();
       if (seen.has(key)) continue;
       seen.add(key);
-      bullets.push('<li class="relevant">· '+esc(entry.phrase)+'</li>');
+      bullets.push('<li class="relevant">· '+phraseHtml(entry.rawPhrase)+'</li>');
     }
     return (label ? '<h3>'+esc(label)+'</h3>' : '') +
       (bullets.length ? '<ul class="work-points">'+bullets.join('')+'</ul>' : '');
@@ -772,6 +794,7 @@ function resetProfile() {
   for (const key of ['job', 'org', 'ad']) $(key).value = '';
   $('lang').value = '2';
   setPhoto('');
+  setColour('green');
   for (const id of ['sources', 'progress', 'chosen', 'review', 'match', 'profileReason']) {
     $(id).replaceChildren();
   }
@@ -807,7 +830,7 @@ $('saveProfile').onclick = () => {
   try {
     const previous = localStorage.getItem(storageKey);
     if (previous && !confirm('Replace the profile saved in this browser with the current details and phrase bank?')) return;
-    localStorage.setItem(storageKey, JSON.stringify({fields:profileValues(), bank:currentBankText($('bank').value), photo}));
+    localStorage.setItem(storageKey, JSON.stringify({fields:profileValues(), bank:currentBankText($('bank').value), photo, colour:$('frame').dataset.colour}));
     updateStorageControls();
     $('saved').textContent = 'Saved in this browser. Source PDFs are not stored.';
   } catch {
@@ -828,6 +851,7 @@ $('loadProfile').onclick = () => {
         if (getField(key).length) edited.add(key);
       }
       setPhoto(saved.photo || '');
+      setColour(saved.colour);
     }
     const bank = currentBankText(saved.bank || '');
     $('bank').value = saved.sampleMode ? bank : restoreLanguages(bank, saved.fields.languages);
@@ -1037,19 +1061,16 @@ for(const id of ['profile','skills','offer'])$(id).addEventListener('input',even
 });
 
 // Both CVs use only the current form and selected bank entries.
-function textSection(heading, text) {
-  return text ? '<h2>' + heading + '</h2><p class="preserve">' + esc(text) + '</p>' : '';
-}
-
 function renderDocuments() {
   const data = profileValues();
   const offer = ' ' + norm(val('ad')) + ' ';
   const job = ' ' + norm(val('job')) + ' ';
   const bank = readBank();
   const entries = selectedForProfile(bank, L, job, offer, data.experience);
-  const own = slot => entries.find(entry => entry.slot === slot)?.phrase;
-  const summary = own('perfil');
-  const intro = textSection(t('Perfil professional|Perfil profesional|Professional profile'), summary);
+  const bankHtml = slot => phraseHtml(entries.find(entry => entry.slot === slot)?.rawPhrase || '');
+  const summary = bankHtml('perfil');
+  const intro = summary ? '<h2>' + t('Perfil professional|Perfil profesional|Professional profile')
+    + '</h2><p class="preserve">' + summary + '</p>' : '';
   const work = workHtml(data.experience, entries);
   const education = educationHtml(data.education, ['ca', 'es', 'en'][L]);
   const languages = selectLanguages(bank, L, job, offer);
@@ -1080,13 +1101,13 @@ function renderDocuments() {
   const role = val('job') + (val('org') ? t(' a | en | at ') + val('org') : '');
   const paragraphs = [
     t('Benvolgut equip de selecció,|Estimado equipo de selección:|Dear Hiring Team,'),
-    t('Em presento a la vacant de |Me presento a la vacante de |I am applying for the position of ') + role + '.',
-    summary, own('letter'),
+    t('Em presento a la vacant de |Me presento a la vacante de |I am applying for the position of ') + esc(role) + '.',
+    summary, bankHtml('letter'),
     t('M’agradaria parlar de com podria contribuir al vostre equip.|Me gustaría conversar sobre cómo podría contribuir a su equipo.|I would welcome the opportunity to discuss how I could contribute to your team.'),
-    t('Cordialment,|Un saludo,|Kind regards,') + '\n' + data.fullName
+    t('Cordialment,|Un saludo,|Kind regards,') + '\n' + esc(data.fullName)
   ];
   pages[2].innerHTML = header() + '<h3>' + esc(role) + '</h3>' +
-    paragraphs.filter(Boolean).map(p => '<p>' + esc(p) + '</p>').join('');
+    paragraphs.filter(Boolean).map(p => '<p>' + p + '</p>').join('');
 
   $('profileNotice').hidden = Boolean(summary);
   if (!summary) {

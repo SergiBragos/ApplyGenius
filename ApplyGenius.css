@@ -58,6 +58,52 @@ input::placeholder, textarea::placeholder { color: #81909f }
 #sources summary { font-size: 13px }
 #sources pre { max-height: 300px; overflow: auto; white-space: pre-wrap; font: inherit }
 #formats { flex-wrap: wrap; gap: 8px; margin-bottom: 14px }
+#documents {
+  --green: #08733d;
+  --blue: #185bb1;
+  --red: #b52c38;
+}
+#palette {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 4px 3px 12px;
+  background: white;
+  border: 1px solid #d1dce3;
+  border-radius: 8px;
+  font-size: 13px;
+}
+#paletteLabel { margin-right: 5px; font-weight: 600 }
+#palette label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0;
+  padding: 6px 7px;
+  border-radius: 5px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#palette input {
+  appearance: none;
+  width: 13px;
+  height: 13px;
+  margin: 0;
+  padding: 0;
+  background: var(--accent);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+#palette label:has(:checked) {
+  color: var(--accent);
+  box-shadow: inset 0 0 0 1px currentColor;
+  background: color-mix(in srgb, currentColor 7%, white);
+}
+#palette label:has(:focus-visible) { outline: 2px solid #162e40 }
+#palette label:has([value="green"]), #frame { --accent: var(--green) }
+#palette label:has([value="blue"]), #frame[data-colour="blue"] { --accent: var(--blue) }
+#palette label:has([value="red"]), #frame[data-colour="red"] { --accent: var(--red) }
 #status, #match { font-size: 13px; color: #496274; margin-bottom: 14px; white-space: pre-line }
 #skills, #offer { max-width: 810px; margin: auto }
 #skills .card > label:first-child, #offer .fields label { margin-top: 0 }
@@ -166,9 +212,9 @@ h1 {
 
 h2 {
   font-size: 12pt;
-  color: #09695e;
+  color: var(--accent, #09695e);
   margin: 17px 0 7px;
-  border-bottom: 1px solid #aac5c5;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 38%, white);
   padding-bottom: 4px;
 }
 
@@ -196,7 +242,7 @@ li {
 
 .hero {
   padding-bottom: 12px;
-  border-bottom: 2px solid #173b51;
+  border-bottom: 2px solid var(--accent);
 }
 
 .visual {
@@ -223,7 +269,7 @@ li {
 }
 
 .side {
-  border-left: 2px solid teal;
+  border-left: 2px solid var(--accent);
   padding-left: 14px;
   margin-top: 18px;
   font-size: 10.4pt;
@@ -253,7 +299,7 @@ li {
 }
 
 article:focus {
-  outline: 2px solid teal;
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
@@ -448,10 +494,12 @@ article .relevant {
   text-indent: -.8em;
 }
 
-article .key {
-  color: #08733d;
+article .highlight, article .key {
+  color: var(--accent);
   font-weight: bold;
 }
+
+.meter .level { fill: var(--accent) }
 
 #review {
   font-size: 13px;
